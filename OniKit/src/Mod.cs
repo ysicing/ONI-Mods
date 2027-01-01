@@ -1,7 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.Serialization;
 using HarmonyLib;
 using Newtonsoft.Json;
+using PeterHan.PLib;
+using PeterHan.PLib.Core;
+using PeterHan.PLib.Options;
+using PeterHan.PLib.UI;
 using UnityEngine;
 using static OniKit.I18n;
 
@@ -11,13 +17,15 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.3.0";
+        internal const string Version = "0.3.1";
 
         public override void OnLoad(Harmony harmony)
         {
             I18n.Init(mod);
-            var root = Directory.GetParent(mod.ContentPath).Parent.FullName;
-            Modules.Load(Path.Combine(root, "config", "ysicing.OniKit", "modules.json"));
+            PUtil.InitLibrary();
+            Modules.Load(POptions.GetConfigFilePath(typeof(Modules)),
+                Path.Combine(KMod.Manager.GetDirectory(), "config", "ysicing.OniKit", "modules.json"));
+            new POptions().RegisterOptions(this, typeof(Modules));
             base.OnLoad(harmony);
             Debug.Log("[OniKit] Loaded " + Version + " (" + Language + ")");
         }
@@ -25,29 +33,61 @@ namespace OniKit
 
     internal enum Module { Capture, Work, Resources, Art }
 
-    internal sealed class Modules
+    // 数值与 0.3.0 的 ResearchLevel 一致，切换语言不会改变存档中的选择。
+    internal enum UnlockMode
     {
-        public bool Capture = true, Work = true, Resources = true, Art = true;
-        public int ResearchLevel;
+        [Option("STRINGS.UI.ONIKIT.NORESEARCH")] NoResearch = 0,
+        [Option("STRINGS.UI.ONIKIT.BASIC")] Basic = 1,
+        [Option("STRINGS.UI.ONIKIT.ADVANCED")] Advanced = 2
+    }
+
+    [ConfigFile("modules.json", IndentOutput: true, SharedConfigLocation: true)]
+    internal sealed class Modules : IOptions
+    {
         internal const int DefaultKg = 1000, DefaultUnits = 10;
         internal const int MaxKg = 100000, MaxUnits = 100;
-        public int StockKg = DefaultKg, StockUnits = DefaultUnits;
-        private static string path;
         internal static Modules Current { get; private set; } = new Modules();
         internal bool AnyEnabled => Capture || Work || Resources || Art;
 
-        internal Modules Edit() => (Modules)MemberwiseClone();
+        [Option("STRINGS.UI.ONIKIT.CAPTURE", "STRINGS.UI.ONIKIT.MODULESHINT")]
+        public bool Capture { get; set; } = true;
 
-        internal static void Load(string file)
+        [Option("STRINGS.UI.ONIKIT.WORK", "STRINGS.UI.ONIKIT.MODULESHINT")]
+        public bool Work { get; set; } = true;
+
+        [Option("STRINGS.UI.ONIKIT.ART", "STRINGS.UI.ONIKIT.MODULESHINT")]
+        public bool Art { get; set; } = true;
+
+        [DynamicOption(typeof(ResourceOptions))]
+        public bool Resources { get; set; } = true;
+
+        public UnlockMode ResearchLevel { get; set; }
+        public int StockKg { get; set; } = DefaultKg;
+        public int StockUnits { get; set; } = DefaultUnits;
+
+        [OnDeserialized]
+        private void Validate(StreamingContext context)
         {
-            path = file;
+            if (!Enum.IsDefined(typeof(UnlockMode), ResearchLevel)) ResearchLevel = UnlockMode.NoResearch;
+            if (StockKg < 1 || StockKg > MaxKg) StockKg = DefaultKg;
+            if (StockUnits < 1 || StockUnits > MaxUnits) StockUnits = DefaultUnits;
+        }
+
+        internal static void Load(string path, string legacyPath)
+        {
             Current = new Modules();
             try
             {
-                if (File.Exists(path))
-                    Current = JsonConvert.DeserializeObject<Modules>(File.ReadAllText(path)) ?? new Modules();
-                if (Current.StockKg < 1 || Current.StockKg > MaxKg) Current.StockKg = DefaultKg;
-                if (Current.StockUnits < 1 || Current.StockUnits > MaxUnits) Current.StockUnits = DefaultUnits;
+                // PLib 以程序集名建目录。只在新文件不存在时导入，保留旧文件供回退使用。
+                bool migrate = !File.Exists(path) && File.Exists(legacyPath);
+                string source = migrate ? legacyPath : path;
+                if (!File.Exists(source)) return;
+                Current = JsonConvert.DeserializeObject<Modules>(File.ReadAllText(source)) ?? new Modules();
+                if (migrate)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.Copy(legacyPath, path);
+                }
             }
             catch (Exception error) { Debug.LogWarning("[OniKit] " + error.Message); }
         }
@@ -63,30 +103,22 @@ namespace OniKit
             }
         }
 
-        internal void Toggle(Module module)
-        {
-            switch (module)
-            {
-                case Module.Capture: Capture = !Capture; break;
-                case Module.Work: Work = !Work; break;
-                case Module.Resources: Resources = !Resources; break;
-                case Module.Art: Art = !Art; break;
-            }
-        }
+        public IEnumerable<IOptionsEntry> CreateOptions() => Array.Empty<IOptionsEntry>();
 
-        internal bool Save()
+        public void OnOptionsChanged()
         {
-            try
+            // PLib 写入失败也会通知模组。回读通过后再切换工具和建造入口。
+            var saved = POptions.ReadSettings<Modules>();
+            if (saved == null || JsonConvert.SerializeObject(saved) != JsonConvert.SerializeObject(this))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
-                Current = this;
-                return true;
+                PUIElements.ShowMessageDialog(null, T("SaveFailed"));
+                return;
             }
-            catch (Exception error)
+            Current = saved;
+            foreach (var design in Design.All)
             {
-                Debug.LogWarning("[OniKit] " + error.Message);
-                return false;
+                var def = Assets.GetBuildingDef(design.Id);
+                if (def != null) def.ShowInBuildMenu = saved.Enabled(design.Group);
             }
         }
     }

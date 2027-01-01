@@ -25,11 +25,20 @@ namespace OniKit
         internal void Bind(TreeFilterableSideScreen parent, GameObject source, TreeFilterable target, Storage store,
             Dictionary<Tag, TreeFilterableSideScreenRow> groups, GameObject group, GameObject config)
         {
+            // 同一建筑发现新资源时只补充新行，保留当前页、筛选状态和已有订阅。
+            bool sameTarget = filter == target && storage == store;
+            if (!sameTarget) Clear();
+            rows = groups;
+            foreach (var row in rows.Values)
+                if (!entries.ContainsKey(row))
+                    entries[row] = row.GetComponentsInChildren<TreeFilterableSideScreenElement>(true);
+            dirty = true;
+            if (sameTarget) return;
+
             screen = parent;
             filter = target;
             storage = store;
             options = config;
-            rows = groups;
             if (selectionRow == null)
             {
                 selectionRow = Util.KInstantiateUI(source, source.transform.parent.gameObject, true);
@@ -52,11 +61,8 @@ namespace OniKit
             contents.Open(storage);
             onlySelected = false;
             toggle.ChangeState(0, true);
-            foreach (var row in rows.Values)
-                entries[row] = row.GetComponentsInChildren<TreeFilterableSideScreenElement>(true);
             filter.OnFilterChanged += SelectionChanged;
             subscription = storage.Subscribe((int)GameHashes.OnStorageChange, ContentsChanged);
-            dirty = true;
         }
 
         private void OnDisable() => Clear();

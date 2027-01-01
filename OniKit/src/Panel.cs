@@ -32,6 +32,40 @@ namespace OniKit
 
     internal sealed partial class Panel : MonoBehaviour
     {
+        [HarmonyPatch(typeof(KIconToggleMenu), nameof(KIconToggleMenu.Setup), typeof(List<KIconToggleMenu.ToggleInfo>))]
+        private sealed class MenuButton : ManagementMenu.ManagementMenuToggleInfo
+        {
+            private MenuButton() : base("OniKit", "action_repair", null, Action.NumActions, T("Kit"), "OniKit") { }
+
+            private static void Prefix(KIconToggleMenu __instance, List<KIconToggleMenu.ToggleInfo> toggleInfo)
+            {
+                if (!(__instance is ManagementMenu) || !Modules.Current.AnyEnabled) return;
+                int vitals = toggleInfo.FindIndex(info => info.hotKey == Action.ManageVitals);
+                if (vitals >= 0 && !toggleInfo.Any(info => info is MenuButton))
+                    toggleInfo.Insert(vitals, new MenuButton());
+            }
+
+            public override void SetToggle(KToggle button)
+            {
+                base.SetToggle(button);
+                // 原版只会清除已注册页面的通知标记，并按页面索引处理点击。工具箱独立管理面板。
+                SetNotificationDisplay(false, false, null, ManagementMenu.Instance.noAlertColorStyle);
+                button.ClearOnClick();
+                button.group = null;
+                button.onClick += () =>
+                {
+                    button.isOn = false;
+                    if (Instance != null && Instance.Ready) Instance.Toggle();
+                };
+            }
+
+            protected override List<Tuple<string, TextStyleSetting>> DefaultGetTooltipText()
+            {
+                tooltipHeader = Instance == null ? text : text + " " + STRINGS.UI.FormatAsHotkey("[" + Instance.Hotkey + "]");
+                return base.DefaultGetTooltipText();
+            }
+        }
+
         private enum Page { Closed, Home, Capture, Work, Resources, Art, Options, Pick, Target, Draw, Review, Device }
         internal static Panel Instance;
         internal bool Open => page != Page.Closed;
@@ -46,7 +80,6 @@ namespace OniKit
         private float until;
         private GUISkin skin;
         private GUIStyle label, button, buildingLabel, heading, caption;
-        private RectTransform mask;
         private Image shade;
         private const int Width = 632, Height = 460;
         private static readonly Color Ink = new Color32(34, 36, 51, 255);
@@ -65,8 +98,10 @@ namespace OniKit
             canvas.sortingOrder = 32759;
             var overlay = new GameObject("Mask", typeof(RectTransform), typeof(Image));
             overlay.transform.SetParent(blocker.transform, false);
-            mask = (RectTransform)overlay.transform;
-            mask.pivot = new Vector2(.5f, 1f);
+            var mask = (RectTransform)overlay.transform;
+            mask.anchorMin = Vector2.zero;
+            mask.anchorMax = Vector2.one;
+            mask.offsetMin = mask.offsetMax = Vector2.zero;
             shade = overlay.GetComponent<Image>();
             shifted = GameInputMapping.KeyBindings.Any(b => b.mKeyCode == KKeyCode.F8 && (int)b.mModifier == 0);
             Debug.Log("[OniKit] Ready " + Hotkey);
@@ -87,12 +122,9 @@ namespace OniKit
 
         private void Update()
         {
-            bool visible = Ready;
-            if (Open && (!visible || ClusterManager.Instance.activeWorldId != world ||
+            if (Open && (!Ready || ClusterManager.Instance.activeWorldId != world ||
                 ((page == Page.Device || (page == Page.Pick && purpose == Purpose.Product)) && device == null)))
                 SetPage(Page.Closed);
-            shade.enabled = visible;
-            if (!Open) mask.sizeDelta = new Vector2(136, 31) * Scale;
         }
 
         private float Scale => Mathf.Min(1.25f, Screen.width / 760f, Screen.height / 570f);
@@ -111,20 +143,14 @@ namespace OniKit
                 resume = false;
                 if (SpeedControlScreen.Instance != null) SpeedControlScreen.Instance.Unpause(false);
             }
+            shade.enabled = Open;
             if (!Open)
             {
                 device = null;
                 selection = null;
                 preview = null;
-                mask.anchorMin = mask.anchorMax = new Vector2(.5f, 1);
-                mask.sizeDelta = new Vector2(136, 31) * Scale;
-                mask.anchoredPosition = new Vector2(0, -68 * Scale);
-                shade.color = Color.clear;
                 return;
             }
-            mask.anchorMin = Vector2.zero;
-            mask.anchorMax = Vector2.one;
-            mask.offsetMin = mask.offsetMax = Vector2.zero;
             shade.color = new Color(0, 0, 0, Picking ? 0f : page == Page.Device ? .13f : .46f);
             if (Picking && !SpeedControlScreen.Instance.IsPaused)
             {
@@ -240,6 +266,14 @@ namespace OniKit
         private void OnGUI()
         {
             if (!Ready) return;
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F8 && shifted == e.shift)
+            {
+                e.Use();
+                Toggle();
+                return;
+            }
+            if (!Open && Time.unscaledTime >= until) return;
             if (skin == null || skinLanguage != Language) PrepareSkin();
             var oldSkin = GUI.skin;
             var oldMatrix = GUI.matrix;
@@ -251,20 +285,9 @@ namespace OniKit
                 float scale = Scale;
                 GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
                 float mid = Screen.width / (2 * scale), bottom = Screen.height / scale;
-                var e = Event.current;
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F8 && shifted == e.shift)
+                if (Open)
                 {
-                    e.Use();
-                    Toggle();
-                    return;
-                }
-                index = 0;
-                if (!Open)
-                {
-                    if (Press(new Rect(mid - 68, 68, 136, 31), "OniKit   " + Hotkey, true)) Toggle();
-                }
-                else
-                {
+                    index = 0;
                     if (page != Page.Draw && page != Page.Target && e.type == EventType.KeyDown &&
                         (e.keyCode == KeyCode.Tab ||
                         e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.UpArrow))

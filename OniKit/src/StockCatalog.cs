@@ -145,10 +145,15 @@ namespace OniKit
             Dictionary<Tag, TreeFilterableSideScreenRow> ___tagRowMap, ref bool ___visualDirty)
         {
             var kit = ___targetFilterable?.GetComponent<KitDevice>();
-            __instance.GetComponent<StockView>()?.Clear();
-            if (kit == null || !kit.Design.SelectStock) return true;
+            if (kit == null || !kit.Design.SelectStock)
+            {
+                __instance.GetComponent<StockView>()?.Clear();
+                return true;
+            }
             foreach (var group in StockCatalog.Groups(kit.Kind, ___storage, ___targetFilterable))
             {
+                // OnDiscover 会保留原有行并再次调用 SetTarget。与原版 AddRow 一样，只补缺少的分类。
+                if (___tagRowMap.ContainsKey(group.Key)) continue;
                 var choices = new Dictionary<Tag, bool>();
                 foreach (var item in group.OrderBy(id => id.PrefabTag.ProperNameStripLink()))
                     choices[item.PrefabTag] = ___targetFilterable.ContainsTag(item.PrefabTag);

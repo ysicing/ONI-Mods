@@ -3,6 +3,9 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+using PeterHan.PLib;
+using PeterHan.PLib.Options;
 using static OniKit.I18n;
 
 namespace OniKit
@@ -30,7 +33,7 @@ namespace OniKit
                         .SequenceEqual(tokens.Matches(entry.Value).Cast<Match>().Select(m => m.Value).OrderBy(x => x)), entry.Key);
                     string.Format(value, 42);
                 }
-                foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module) })
+                foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module), typeof(UnlockMode) })
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
             }
             Select("zh_klei");
@@ -94,20 +97,56 @@ namespace OniKit
             }
         }
 
+        private static void Options(string folder)
+        {
+            string legacy = Path.Combine(folder, "legacy.json");
+            string settings = Path.Combine(folder, "OniKit", "modules.json");
+            var attr = (ConfigFileAttribute)Attribute.GetCustomAttribute(typeof(Modules), typeof(ConfigFileAttribute));
+            Check(attr.UseSharedConfigLocation && attr.ConfigFileName == "modules.json", "PLib shared configuration");
+            var resources = typeof(Modules).GetProperty(nameof(Modules.Resources));
+            var option = (DynamicOptionAttribute)Attribute.GetCustomAttribute(resources, typeof(DynamicOptionAttribute));
+            Check(option.Handler == typeof(ResourceOptions) && typeof(IOptions).IsAssignableFrom(typeof(Modules)),
+                "resource controls and save notification must be registered with PLib");
+
+            Modules.Load(settings, legacy);
+            Check(Enum.GetValues(typeof(Module)).Cast<Module>().All(Modules.Current.Enabled),
+                "all modules default to enabled");
+            Check(!File.Exists(settings), "opening options should not write a blank configuration");
+            const string old = "{\"Resources\":false,\"ResearchLevel\":2,\"StockKg\":250,\"StockUnits\":7}";
+            File.WriteAllText(legacy, old);
+            Modules.Load(settings, legacy);
+            Check(!Modules.Current.Resources && Modules.Current.Capture && Modules.Current.Work && Modules.Current.Art,
+                "preserve previous choices and default missing fields to on");
+            Check(Modules.Current.ResearchLevel == UnlockMode.Advanced && Modules.Current.StockKg == 250 &&
+                Modules.Current.StockUnits == 7 && File.ReadAllText(legacy) == old, "import 0.3.0 without editing legacy file");
+
+            var draft = JsonConvert.DeserializeObject<Modules>(File.ReadAllText(settings));
+            draft.Capture = draft.Work = draft.Art = false;
+            draft.ResearchLevel = UnlockMode.Basic;
+            draft.StockKg = Modules.MaxKg;
+            draft.StockUnits = 1;
+            Check(!draft.AnyEnabled && Modules.Current.AnyEnabled && File.ReadAllText(settings) == old,
+                "cancel must leave active modules and saved stock untouched");
+            File.WriteAllText(settings, JsonConvert.SerializeObject(draft));
+            Modules.Load(settings, legacy);
+            Check(!Modules.Current.AnyEnabled && Modules.Current.ResearchLevel == UnlockMode.Basic &&
+                Modules.Current.StockKg == Modules.MaxKg && Modules.Current.StockUnits == 1,
+                "newer PLib settings must win over the legacy file");
+            File.WriteAllText(settings, "{\"Work\":false}");
+            Modules.Load(settings, legacy);
+            Check(!Modules.Current.Work && Modules.Current.Resources && Modules.Current.StockKg == 1000 &&
+                Modules.Current.StockUnits == 10, "legacy settings use stock defaults");
+            File.WriteAllText(settings, "{\"ResearchLevel\":9,\"StockKg\":-1,\"StockUnits\":101}");
+            Modules.Load(settings, legacy);
+            Check(Modules.Current.ResearchLevel == UnlockMode.NoResearch && Modules.Current.StockKg == 1000 &&
+                Modules.Current.StockUnits == 10, "invalid research and stock limits");
+            Console.WriteLine("PLib options, legacy migration, module drafts, stock limits and research settings passed");
+        }
+
         private static void Main(string[] args)
         {
             Languages();
-            string settings = System.IO.Path.Combine(args[0], "modules.json");
-            Modules.Load(settings);
-            Check(Enum.GetValues(typeof(Module)).Cast<Module>().All(Modules.Current.Enabled),
-                "all modules default to enabled");
-            var draft = Modules.Current.Edit();
-            draft.Toggle(Module.Resources);
-            Check(Modules.Current.Resources && !File.Exists(settings), "unsaved changes must be isolated");
-            Check(draft.Save(), "save modules");
-            Modules.Load(settings);
-            Check(!Modules.Current.Resources && Modules.Current.Capture && Modules.Current.Work && Modules.Current.Art,
-                "disabling resource devices must not affect any other module");
+            Options(args[0]);
             Check(Selection.SafeSize(64, 32) && !Selection.SafeSize(65, 32) &&
                 !Selection.SafeSize(int.MaxValue, int.MaxValue) && !Selection.SafeSize(0, 1), "area limits");
             var area = new Selection { Tool = Tool.Vacuum };
@@ -153,27 +192,6 @@ namespace OniKit
             Check(KitDevice.Lower(0) < KitDevice.Upper(2) && KitDevice.Upper(2) < -270, "solid super coolant");
             Check(KitDevice.Lower(3825) < KitDevice.Upper(5100) && KitDevice.Lower(6203) < KitDevice.Upper(10000),
                 "molten carbon and tungsten gas");
-            draft = Modules.Current.Edit();
-            foreach (var module in new[] { Module.Capture, Module.Work, Module.Art }) draft.Toggle(module);
-            Check(!draft.AnyEnabled && Modules.Current.AnyEnabled, "hide the toolbox only when all modules are off");
-            draft.ResearchLevel = 2;
-            Check(draft.Save(), "save unlock rules");
-            Modules.Load(settings);
-            Check(Modules.Current.ResearchLevel == 2 && !Modules.Current.AnyEnabled, "research persistence");
-            File.WriteAllText(settings, "{\"Work\":false}");
-            Modules.Load(settings);
-            Check(!Modules.Current.Work && Modules.Current.Capture && Modules.Current.Art && Modules.Current.Resources,
-                "preserve previous choices and default missing fields to on");
-            Check(Modules.Current.StockKg == 1000 && Modules.Current.StockUnits == 10, "legacy settings use stock defaults");
-            draft = Modules.Current.Edit();
-            draft.StockKg = 250;
-            draft.StockUnits = 7;
-            Check(Modules.Current.StockKg == 1000 && draft.Save(), "edit stock limits");
-            Modules.Load(settings);
-            Check(Modules.Current.StockKg == 250 && Modules.Current.StockUnits == 7, "stock settings persist");
-            File.WriteAllText(settings, "{\"StockKg\":-1,\"StockUnits\":101}");
-            Modules.Load(settings);
-            Check(Modules.Current.StockKg == 1000 && Modules.Current.StockUnits == 10, "invalid stock limits");
             foreach (var d in Design.All.Where(d => d.Group == Module.Resources))
             {
                 Check(d.StartsRunning != d.Hazard, "automatic supply / explicit hazardous action " + d.Id);
@@ -182,7 +200,6 @@ namespace OniKit
             Check(StockCatalog.StableTemperature(232.15f, 0, 273.15f) == 232.15f, "ice");
             Check(StockCatalog.StableTemperature(300, 0, 1800) == 300, "steel");
             Check(StockCatalog.StableTemperature(295, 0, 2) == 1, "phase protection");
-            Console.WriteLine("Module drafts, defaults, persistence and resource startup passed");
             Console.WriteLine("31 distinct building icons, packaged KAnim files and custom feeder animations passed");
             Check(KitDevice.Deficit(100, 40, 100) == 60, "refill");
             Check(KitDevice.Deficit(100, 120, 60) == 0, "keep excess stock");

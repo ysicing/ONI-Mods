@@ -8,7 +8,6 @@ namespace OniKit
     internal static class ResearchGate
     {
         internal static int Level { get; private set; }
-        internal static string Label(int level) => level == 2 ? "Advanced" : level == 1 ? "Basic" : "NoResearch";
 
         internal static string Requirement(Design design, int level)
         {
@@ -38,7 +37,7 @@ namespace OniKit
 
         private static void Prefix()
         {
-            Level = Modules.Current.ResearchLevel;
+            Level = (int)Modules.Current.ResearchLevel;
             foreach (var design in Design.All)
             {
                 var id = Requirement(design, Level);

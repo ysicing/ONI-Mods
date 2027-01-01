@@ -22,7 +22,8 @@ namespace OniKit
 
         internal static void Localize()
         {
-            foreach (string key in new[] { "Adjust", "Temp", "Watts", "Flow", "Payload", "Lux", "Radius", "NightLevel" })
+            foreach (string key in new[] { "Adjust", "Temp", "Watts", "Flow", "Payload", "Lux", "Radius", "NightLevel",
+                "Capture", "Work", "Art", "ModulesHint", "NoResearch", "Basic", "Advanced" })
                 Strings.Add(Key(key), T(key));
         }
     }
