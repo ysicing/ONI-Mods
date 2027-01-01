@@ -25,18 +25,14 @@ namespace OniStart
         }
     }
 
-    [HarmonyPatch(typeof(ColonyDestinationSelectScreen), "OnSpawn")]
-    internal static class Destination
-    {
-        private static void Postfix(ColonyDestinationSelectScreen __instance) { Panel.Destination = __instance; }
-    }
-
     [HarmonyPatch(typeof(KScreenManager), "OnKeyDown")]
     internal static class PanelInput
     {
         private static bool Prefix(KButtonEvent e)
         {
             if (Panel.Instance == null || !Panel.Instance.Open) return true;
+            // IMGUI 可能先收到按键。只在 Klei 分发时关闭，避免同一次 Esc 退出底层选星页。
+            if (e.IsAction(Action.Escape)) Panel.Instance.Back();
             e.Consumed = true;
             return false;
         }
@@ -47,11 +43,11 @@ namespace OniStart
         internal static Panel Instance;
         internal static ColonyDestinationSelectScreen Destination;
         internal MainMenu Menu;
-        internal bool Open { get { return draft != null; } }
+        internal bool Open { get { return draft != null || traitDraft != null; } }
 
         private Settings draft;
         private int focus = -1, buttonIndex, buttonCount;
-        private int tab, member, planet, section, worldPage, page;
+        private int member, planet, section, worldPage, page;
         private string message, query = "", presetName = "";
         private Vector2 scroll, side;
         private CharacterSelectionController controller;
@@ -89,6 +85,7 @@ namespace OniStart
 
         private void Update()
         {
+            if (Destination == null) Cluster = null;
             CharacterSelectionController visible = Visible(ImmigrantScreen.instance) ?
                 (CharacterSelectionController)ImmigrantScreen.instance : Visible(Cards.Starters) ? Cards.Starters : null;
             if (visible != controller)
@@ -106,7 +103,7 @@ namespace OniStart
                     ShowPage(0);
                 }
             }
-            if (Open && !Visible(Menu) && !Visible(Destination) && controller == null) Close();
+            if (Open && !Visible(Destination) && (traitDraft != null || (!Visible(Menu) && controller == null))) Close();
         }
 
         private int PageSize { get { return controller is MinionSelectScreen ? 3 : 4; } }
@@ -130,20 +127,21 @@ namespace OniStart
 
         private void Begin()
         {
+            removedCrew.Clear();
             draft = Settings.Copy(Settings.Active);
+            Navigate(ManagerPage.Home);
             message = Settings.Error;
-            tab = controller is ImmigrantScreen ? 2 : controller != null ? 1 : 0;
-            focus = -1;
-            picking = false;
-            member = planet = section = worldPage = 0;
-            scroll = side = Vector2.zero;
-            query = "";
+            presetName = "";
             blocker.SetActive(true);
         }
 
         private void Close()
         {
+            removedCrew.Clear();
             draft = null;
+            quickMap = null;
+            traitDraft = null;
+            rolledTraits = null;
             blocker.SetActive(false);
         }
 
@@ -151,12 +149,22 @@ namespace OniStart
         {
             try
             {
+                if (traitDraft != null)
+                {
+                    ApplyTraits();
+                    return;
+                }
                 draft.Validate();
                 foreach (var person in draft.Crew.Concat(draft.Pod.Candidates)) Crew.Check(person);
                 if (draft.Map != null && Ready) Stars.CheckCatalog(draft.Map);
                 var old = Settings.Active;
                 draft.Save();
                 Close();
+                if (JsonConvert.SerializeObject(old.Map) != JsonConvert.SerializeObject(Settings.Active.Map))
+                {
+                    TraitSelection.Current = null;
+                    if (Visible(Destination)) Destination.RefreshRowsAndDescriptions();
+                }
                 if (controller is MinionSelectScreen && JsonConvert.SerializeObject(old.Crew) != JsonConvert.SerializeObject(Settings.Active.Crew))
                     Cards.RefreshStarters(Cards.Starters);
                 if (controller is ImmigrantScreen && JsonConvert.SerializeObject(old.Pod) != JsonConvert.SerializeObject(Settings.Active.Pod))
@@ -224,6 +232,7 @@ namespace OniStart
             headline = new GUIStyle(skin.label) { fontSize = 21 };
             small = new GUIStyle(skin.label) { fontSize = 15 };
             small.normal.textColor = new Color32(183, 201, 215, 255);
+            PrepareMenu();
         }
 
         private void OnGUI()
@@ -247,7 +256,13 @@ namespace OniStart
                 float width = Screen.width / scale;
                 float height = Screen.height / scale;
                 var e = Event.current;
-                if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.F7 || (Open && e.keyCode == KeyCode.Escape)))
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F6 && Visible(Destination) && draft == null)
+                {
+                    if (traitDraft != null) Close(); else BeginTraits();
+                    e.Use();
+                    return;
+                }
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F7)
                 {
                     if (Open) Close(); else Begin();
                     e.Use();
@@ -268,40 +283,48 @@ namespace OniStart
                     return;
                 }
                 if (e.type == EventType.MouseDown) focus = -1;
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab)
+                if (traitDraft != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab)
                 {
-                    SwitchTab((tab + (e.shift ? 3 : 1)) % 4);
+                    NextPlanet(e.shift ? -1 : 1);
                     e.Use();
                     return;
                 }
-                if (e.type == EventType.KeyDown && buttonCount > 0 && (e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.UpArrow))
+                if (e.type == EventType.KeyDown && buttonCount > 0 &&
+                    (e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.UpArrow || e.keyCode == KeyCode.Tab))
                 {
                     GUI.FocusControl(null);
-                    int direction = e.keyCode == KeyCode.DownArrow ? 1 : -1;
+                    int direction = e.keyCode == KeyCode.UpArrow || (e.keyCode == KeyCode.Tab && e.shift) ? -1 : 1;
                     focus = (buttonCount + (focus < 0 && direction == -1 ? 0 : focus) + direction) % buttonCount;
                     e.Use();
                     return;
                 }
-                buttonIndex = -4; // 顶部四个标签页使用 Tab，方向键只遍历页内操作。
-                GUILayout.BeginArea(new Rect((width - Width) / 2, (height - Height) / 2, Width, Height), surface);
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("OniStart", headline, GUILayout.Width(170));
-                int next = Tabs(tab, "星群", "开局队伍", "打印舱", "队伍预设");
-                if (next != tab) SwitchTab(next);
-                GUILayout.EndHorizontal();
-                GUILayout.Space(12);
-                GUILayout.BeginHorizontal(GUILayout.Height(550));
-                if (tab == 0) DrawWorlds();
-                if (tab == 1) DrawTeam(false);
-                if (tab == 2) DrawPrinter();
-                if (tab == 3) DrawPresets();
-                GUILayout.EndHorizontal();
+                bool choosingTraits = traitDraft != null;
+                bool home = !choosingTraits && managerPage == ManagerPage.Home;
+                bool compact = !choosingTraits && (managerPage == ManagerPage.More || managerPage == ManagerPage.Skills);
+                int panelWidth = home || compact ? 752 : Width;
+                int panelHeight = home ? 636 : compact ? 392 : Height;
+                buttonIndex = 0;
+                GUILayout.BeginArea(new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight), surface);
+                if (home) DrawHome();
+                else if (choosingTraits) DrawTraitPicker();
+                else DrawDetails(compact);
                 GUILayout.FlexibleSpace();
+                if (home)
+                {
+                    Divider();
+                    GUILayout.Space(9);
+                }
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(string.IsNullOrEmpty(message) ? "Tab 切换页面    ↑ ↓ 选择    回车确认    Esc 取消" : message, small, GUILayout.Width(655), GUILayout.Height(45));
+                string hint = choosingTraits ? "仅本次开局    Tab 切换星球    ↑ ↓ 选择    回车确认    Esc 取消" :
+                    home ? "" : "Esc 返回上一页，保留未保存的修改";
+                if (home && canUndo && string.IsNullOrEmpty(message))
+                {
+                    if (Click("撤销修改", 122)) Begin();
+                }
+                else GUILayout.Label(string.IsNullOrEmpty(message) ? hint : message, small, GUILayout.Width(panelWidth - 365), GUILayout.Height(45));
                 GUILayout.FlexibleSpace();
                 if (Click("取消", 120)) Close();
-                if (Click("保存并应用", 160, false, primary)) Commit();
+                if (Click(choosingTraits ? "应用特质" : "保存设置", 160, false, primary)) Commit();
                 if (Event.current.type == EventType.Repaint) buttonCount = buttonIndex;
                 GUILayout.EndHorizontal();
                 GUILayout.EndArea();
@@ -312,14 +335,6 @@ namespace OniStart
                 GUI.matrix = matrix;
                 GUI.depth = depth;
             }
-        }
-
-        private void SwitchTab(int next)
-        {
-            tab = next;
-            section = member = worldPage = 0;
-            focus = -1;
-            ResetScroll();
         }
 
         private void ResetScroll()
@@ -335,7 +350,6 @@ namespace OniStart
             bool focused = focus >= 0 && buttonIndex == focus;
             buttonIndex++;
             var style = custom ?? (selected ? active : action);
-            if (focused) text = "› " + text;
             bool clicked = width > 0 ? GUILayout.Button(text, style, GUILayout.Width(width)) : GUILayout.Button(text, style);
             if (focused)
             {
@@ -349,7 +363,7 @@ namespace OniStart
                 if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
                 {
                     e.Use();
-                    return true;
+                    return GUI.enabled;
                 }
             }
             return clicked;

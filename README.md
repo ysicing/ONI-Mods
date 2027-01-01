@@ -14,6 +14,6 @@ ysicing 的《缺氧》（Oxygen Not Included）模组合集。每个模组独�
 ./OniStart/build.sh test
 ```
 
-退出游戏后，将生成的 `OniStart/build/OniStart` 整个文件夹复制到游戏用户数据目录下的 `mods/Local/`，在模组页启用并重启。按 **F7** 打开管理面板。
+退出游戏后，将生成的 `OniStart/build/OniStart` 整个文件夹复制到游戏用户数据目录下的 `mods/Local/`，在模组页启用并重启。在「选择一个目的地」页面按 **F6** 为本局选择星球特质，按 **F7** 调整开局人数、起始星特质、无限重抽和打印间隔。
 
 其他安装路径、模组冲突和预设配置见 [OniStart 使用说明](OniStart/README.md)。

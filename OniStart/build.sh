@@ -4,12 +4,13 @@ cd "$(dirname "$0")"
 managed="${ONI_MANAGED:-$HOME/Library/Application Support/Steam/steamapps/common/OxygenNotIncluded/OxygenNotIncluded.app/Contents/Resources/Data/Managed}"
 references=()
 for name in Assembly-CSharp Assembly-CSharp-firstpass 0Harmony Newtonsoft.Json netstandard \
-  UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule UnityEngine.InputLegacyModule \
+  UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule UnityEngine.ImageConversionModule UnityEngine.InputLegacyModule \
   UnityEngine.TextRenderingModule UnityEngine.UIModule UnityEngine.UI Unity.TextMeshPro; do
   references+=("-r:$managed/$name.dll")
 done
 mkdir -p build/OniStart
-mcs -langversion:7.2 -target:library -optimize+ -out:build/OniStart/OniStart.dll "${references[@]}" src/*.cs
+mcs -langversion:7.2 -target:library -optimize+ -out:build/OniStart/OniStart.dll \
+  -resource:src/menu.png,OniStart.menu.png "${references[@]}" src/*.cs
 cp mod.yaml mod_info.yaml LICENSE build/OniStart/
 
 if [[ "${1:-}" == test ]]; then

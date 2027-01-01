@@ -70,13 +70,31 @@ namespace OniStart
         {
             // 泰拉等起始星仅禁用随机特质。手选仍须通过尺寸与 DLC 检查。
             if (trait.forbiddenDLCIds != null && trait.forbiddenDLCIds.Any(DlcManager.IsContentSubscribed)) return false;
-            return world.disableWorldTraits ? trait.IsValid(world, false) : world.IsValidTrait(trait);
+            if (world.disableWorldTraits) return trait.IsValid(world, false);
+            // 部分剧情星的固定特质不参加随机抽取，但原版预览已经包含它们。
+            return world.worldTraitRules != null && (world.IsValidTrait(trait) ||
+                world.worldTraitRules.Any(r => r.specificTraits?.Contains(trait.filePath) == true));
         }
 
-        private static bool Excludes(WorldTrait a, WorldTrait b)
+        internal static bool Conflicts(WorldTrait a, WorldTrait b)
         {
-            return (a.exclusiveWith != null && a.exclusiveWith.Contains(b.filePath)) ||
-                (a.exclusiveWithTags != null && b.traitTags != null && a.exclusiveWithTags.Intersect(b.traitTags).Any());
+            // U60 的互斥组由两个特质共享，和随机池筛选用的 traitTags 无关。
+            return a.filePath == b.filePath || a.exclusiveWith?.Contains(b.filePath) == true ||
+                b.exclusiveWith?.Contains(a.filePath) == true ||
+                (a.exclusiveWithTags != null && b.exclusiveWithTags != null && a.exclusiveWithTags.Intersect(b.exclusiveWithTags).Any());
+        }
+
+        internal static List<WorldTrait> ResolveTraits(Planet planet, WorldSpec world)
+        {
+            var chosen = new List<WorldTrait>();
+            foreach (var key in planet.Traits)
+            {
+                var trait = SettingsCache.GetCachedWorldTrait(key, false);
+                Settings.Check(trait != null && Allowed(world, trait), "特质不适用于该星球 " + key);
+                Settings.Check(!chosen.Any(other => Conflicts(trait, other)), "存在互斥的星球特质 " + key);
+                chosen.Add(trait);
+            }
+            return chosen;
         }
 
         internal static void CheckCatalog(StarMap map)
@@ -94,18 +112,21 @@ namespace OniStart
                 Settings.Check(SettingsCache.worlds.worldCache.TryGetValue(w.Id, out original), "找不到星球 " + w.Id);
                 if (w != start) Settings.Check(w.Pinned ? w.Distance > 0 : w.Min > 0, "其他星球不能占用中心");
                 if (w.SetMeteors) Settings.Check(w.Meteors.All(meteors.Contains), "所选陨石季不可用");
-                if (!w.SetTraits) continue;
-                var chosen = new List<WorldTrait>();
-                foreach (var key in w.Traits)
-                {
-                    var t = SettingsCache.GetCachedWorldTrait(key, false);
-                    Settings.Check(t != null && Allowed(original, t), "特质不适用于该星球 " + key);
-                    Settings.Check(!chosen.Any(x => x == t || Excludes(t, x) || Excludes(x, t)), "存在互斥的世界特质 " + key);
-                    chosen.Add(t);
-                }
+                if (w.SetTraits) ResolveTraits(w, original);
             }
             foreach (var g in map.Resources)
                 Settings.Check(g.Ids.All(resources.Contains) && (g.Duplicates || g.Count <= g.Ids.Count), "资源点不可用，或数量超过类型数，请允许重复");
+        }
+
+        internal static WorldPlacement Placement(Planet w, int index)
+        {
+            return new WorldPlacement
+            {
+                world = w.Id, buffer = w.Buffer,
+                allowedRings = w.Pinned ? new MinMaxI(w.Distance, w.Distance) : new MinMaxI(w.Min, w.Max),
+                locationType = index == 0 ? WorldPlacement.LocationType.Startworld :
+                    w.Inner ? WorldPlacement.LocationType.InnerCluster : WorldPlacement.LocationType.Cluster
+            };
         }
     }
 
@@ -117,19 +138,27 @@ namespace OniStart
         internal static readonly ConditionalWeakTable<Cluster, StarMap> Generated = new ConditionalWeakTable<Cluster, StarMap>();
         internal readonly Dictionary<WorldPlacement, WorldSpec> Worlds = new Dictionary<WorldPlacement, WorldSpec>();
         internal readonly Dictionary<WorldPlacement, List<string>> Traits = new Dictionary<WorldPlacement, List<string>>();
-        private StarMap map;
+        internal StarMap Map;
+        internal TraitSelection Selection;
 
         private static void Prefix(Cluster __instance, bool reuseWorldgen, bool isRunningWorldgenDebug, out Generation __state)
         {
             __state = Current;
             Current = null;
+            if (reuseWorldgen || isRunningWorldgenDebug) return;
+            var selection = TraitSelection.For(__instance.Id);
+            if (selection == null) return;
             var selected = Settings.Active.Map;
-            if (selected == null || selected.Template != __instance.Id || reuseWorldgen || isRunningWorldgenDebug) return;
             try
             {
-                Stars.CheckCatalog(selected);
-                Current = new Generation { map = selected };
-                Generated.Add(__instance, selected);
+                var generation = new Generation { Selection = selection };
+                if (selected?.Template == __instance.Id)
+                {
+                    Stars.CheckCatalog(selected);
+                    generation.Map = selected;
+                    Generated.Add(__instance, selected);
+                }
+                Current = generation;
             }
             catch (Exception e)
             {
@@ -141,24 +170,18 @@ namespace OniStart
 
         internal void Apply(ClusterLayout copy)
         {
+            var map = Map;
             copy.startWorldIndex = 0;
             copy.numRings = map.Rings;
             copy.worldPlacements.Clear();
             foreach (var w in map.Worlds)
             {
-                var placement = new WorldPlacement
-                {
-                    world = w.Id, buffer = w.Buffer,
-                    allowedRings = w.Pinned ? new MinMaxI(w.Distance, w.Distance) : new MinMaxI(w.Min, w.Max),
-                    locationType = copy.worldPlacements.Count == 0 ? WorldPlacement.LocationType.Startworld :
-                        w.Inner ? WorldPlacement.LocationType.InnerCluster : WorldPlacement.LocationType.Cluster
-                };
+                var placement = Stars.Placement(w, copy.worldPlacements.Count);
                 copy.worldPlacements.Add(placement);
                 var world = SerializingCloner.Copy(SettingsCache.worlds.worldCache[w.Id]);
                 AccessTools.PropertySetter(typeof(WorldSpec), "worldsize").Invoke(world, new object[] { new Vector2I(w.Width, w.Height) });
                 if (w.SetMeteors) world.ReplaceSeasons(world.seasons.Where(s => !Stars.IsMeteor(s)).Concat(w.Meteors).ToList());
                 Worlds.Add(placement, world);
-                if (w.SetTraits) Traits.Add(placement, w.Traits);
             }
 
             if (copy.poiPlacements == null) copy.poiPlacements = new List<SpaceMapPOIPlacement>();
@@ -184,11 +207,25 @@ namespace OniStart
     {
         private static bool Prefix(ClusterLayout layout, ref MutatedClusterLayout __result)
         {
-            if (Generation.Current == null) return true;
+            if (Generation.Current?.Map == null) return true;
             // 手选的星球不能再被游戏的随机星球混合替换。
             __result = new MutatedClusterLayout(layout);
             Generation.Current.Apply(__result.layout);
             return false;
+        }
+
+        private static void Postfix(MutatedClusterLayout __result)
+        {
+            // 只选特质时让游戏先完成 DLC 混搭，再按实际的星球和位置绑定。
+            var generation = Generation.Current;
+            if (generation == null || __result == null) return;
+            var placements = __result.layout.worldPlacements;
+            for (int i = 0; i < placements.Count; i++)
+            {
+                var placement = placements[i];
+                var planet = generation.Selection.At(i, placement.world);
+                if (planet?.SetTraits == true) generation.Traits[placement] = planet.Traits;
+            }
         }
     }
 

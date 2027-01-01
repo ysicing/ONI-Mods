@@ -14,7 +14,7 @@ namespace OniStart
             var root = Directory.GetParent(mod.ContentPath).Parent.FullName;
             Settings.Load(Path.Combine(root, "config", "ysicing.OniStart", "settings.json"));
             base.OnLoad(harmony);
-            UnityEngine.Debug.Log("[OniStart] Loaded 0.1.0");
+            UnityEngine.Debug.Log("[OniStart] Loaded 0.3.0");
         }
     }
 

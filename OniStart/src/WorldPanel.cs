@@ -40,11 +40,40 @@ namespace OniStart
 
         private void Import(string id)
         {
+            if (draft.Map?.Template == id)
+            {
+                picking = false;
+                return;
+            }
             draft.Map = Stars.Import(id, SettingsCache.clusterLayouts.clusterCache[id]);
             group = planet = worldPage = 0;
             focus = -1;
             picking = false;
             ResetScroll();
+        }
+
+        private void DrawTemplateList(System.Action<string> select)
+        {
+            Search();
+            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(413));
+            bool found = false;
+            foreach (var pair in SettingsCache.clusterLayouts.clusterCache.OrderBy(c => c.Value.menuOrder))
+            {
+                var c = pair.Value;
+                if (c.clusterCategory == ClusterLayout.ClusterCategory.Vanilla || c.numRings < 2 ||
+                    c.skip != ClusterLayout.Skip.Never || c.worldPlacements.Count == 0 ||
+                    c.worldPlacements.Any(p => !SettingsCache.worlds.worldCache.ContainsKey(p.world))) continue;
+                var name = Local(c.name);
+                string start = WorldName(c.GetStartWorld());
+                if ((name + start + c.coordinatePrefix).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                found = true;
+                GUILayout.BeginHorizontal();
+                if (Click(name, 380)) select(pair.Key);
+                GUILayout.Label(c.worldPlacements.Count + " 颗星球   ·   起始星  " + start, small);
+                GUILayout.EndHorizontal();
+            }
+            if (!found) GUILayout.Label("没有匹配的星群，试试星群名或起始星名。", small);
+            GUILayout.EndScrollView();
         }
 
         private void DrawWorlds()
@@ -63,28 +92,18 @@ namespace OniStart
             {
                 GUILayout.BeginHorizontal();
                 if (current != null && SettingsCache.clusterLayouts.clusterCache.ContainsKey(current) &&
-                    Click("编辑当前模板   " + LayoutName(current), 420, true)) Import(current);
+                    Click("编辑当前星群   " + LayoutName(current), 420, true)) Import(current);
                 if (map != null && Click("返回已编辑的星群", 197)) picking = false;
                 GUILayout.EndHorizontal();
-                GUILayout.Label("只对相同模板的新游戏生效。手选星球将替代模板的随机星球混合。", small);
-                scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(460));
-                foreach (var pair in SettingsCache.clusterLayouts.clusterCache.OrderBy(c => c.Value.menuOrder))
-                {
-                    var c = pair.Value;
-                    if (c.clusterCategory == ClusterLayout.ClusterCategory.Vanilla || c.numRings < 2 || c.skip != ClusterLayout.Skip.Never || c.worldPlacements.Count == 0 ||
-                        c.worldPlacements.Any(p => !SettingsCache.worlds.worldCache.ContainsKey(p.world))) continue;
-                    GUILayout.BeginHorizontal();
-                    if (Click(Local(c.name), 380)) Import(pair.Key);
-                    GUILayout.Label(c.worldPlacements.Count + " 颗星球   ·   " + c.numRings + " 环    " + c.coordinatePrefix, small);
-                    GUILayout.EndHorizontal();
-                }
-                GUILayout.EndScrollView();
+                GUILayout.Label(map == null ? "选择要编辑的星群。保存后，该星群将使用你指定的星球组合。" :
+                    "选择其他星群并保存，会替换当前星群设置。", small);
+                DrawTemplateList(Import);
             }
             else
             {
                 GUILayout.BeginHorizontal();
-                if (Click(LayoutName(map.Template) + "   换模板", 233)) { picking = true; ResetScroll(); }
-                int next = Tabs(worldPage, "星球", "类型", "世界特质", "陨石季", "资源点");
+                if (Click(LayoutName(map.Template) + "   换星群", 233)) { picking = true; ResetScroll(); }
+                int next = Tabs(worldPage, "星球", "类型", "星球特质", "陨石季", "资源点");
                 if (next != worldPage) { worldPage = next; ResetScroll(); }
                 if (Click("恢复原版", 104)) { draft.Map = null; ResetScroll(); }
                 GUILayout.EndHorizontal();
@@ -164,7 +183,7 @@ namespace OniStart
                     }
                 }
                 GUILayout.Space(10);
-                GUILayout.Label(WorldName(w.Id) + "    " + w.Id, small);
+                GUILayout.Label(WorldName(w.Id), headline);
                 w.Width = Step("宽度", w.Width, Math.Max(64, original.worldsize.x / 2), Math.Min(1024, original.worldsize.x * 2), 8, " 格");
                 w.Height = Step("高度", w.Height, Math.Max(64, original.worldsize.y / 2), Math.Min(1024, original.worldsize.y * 2), 8, " 格");
                 if (Click("原始尺寸   " + original.worldsize.x + " × " + original.worldsize.y, 229))
@@ -221,7 +240,8 @@ namespace OniStart
                         replacement.R = w.R;
                         map.Worlds[planet] = replacement;
                     }
-                    GUILayout.Label(id, small);
+                    var size = SettingsCache.worlds.worldCache[id].worldsize;
+                    GUILayout.Label(size.x + " × " + size.y + " 格", small);
                     GUILayout.EndHorizontal();
                 }
                 GUILayout.EndScrollView();
@@ -234,7 +254,7 @@ namespace OniStart
                 GUILayout.BeginHorizontal();
                 if (Click("沿用原版", 148, !specified)) specified = false;
                 if (Click("手选  ·  " + selection.Count + " 项", 158, specified)) specified = true;
-                if (Click(traits ? "无世界特质" : "无陨石季", 165))
+                if (Click(traits ? "无特质" : "无陨石季", 165))
                 {
                     specified = true;
                     selection.Clear();
@@ -244,8 +264,7 @@ namespace OniStart
                 if (!specified) return;
                 Search();
                 scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(344));
-                if (traits) Choices(SettingsCache.GetCachedWorldTraits().Where(t => Stars.Allowed(original, t)).Select(x => x.filePath),
-                    id => Local(SettingsCache.GetCachedWorldTrait(id, false).name), selection);
+                if (traits) DrawTraitChoices(w, selection, original);
                 else Choices(Stars.Meteors(), SeasonName, selection);
                 GUILayout.EndScrollView();
             }
