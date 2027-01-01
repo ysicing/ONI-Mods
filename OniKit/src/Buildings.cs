@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+using static OniKit.I18n;
+
+namespace OniKit
+{
+    public enum Kind
+    {
+        Power, GasSource, LiquidSource, Stock, Fridge, Feeder, Fish, Seeds, Rail, Radbolt,
+        GasSink, LiquidSink, RailSink, Bin,
+        Ceiling, Sconce, Lamp, Night, Grow, GlowTile, Frame, Statue, Wall, Mood,
+        Medicine, Wardrobe, BottleBin, CanisterBin, Display, Lumber, Heater
+    }
+
+    internal sealed class Design
+    {
+        internal readonly Kind Kind;
+        internal readonly string Category, Relative, Animation, Icon;
+        internal readonly int Width, Height;
+        internal readonly BuildLocationRule Placement;
+        internal string Id => "OniKit" + Kind;
+        internal Module Group => (Kind >= Kind.Ceiling && Kind <= Kind.Mood) || Kind == Kind.Display ? Module.Art : Module.Resources;
+        internal bool Light => Group == Module.Art && Kind != Kind.Frame && Kind != Kind.Wall && Kind != Kind.Display;
+        internal bool Source => Kind == Kind.GasSource || Kind == Kind.LiquidSource;
+        internal bool StartsRunning => !Hazard;
+        internal bool HasControls => !Inventory && Kind != Kind.Heater && Kind != Kind.Display;
+        internal bool SelectStock => Inventory && Kind != Kind.Lumber;
+        internal string Hint => Kind == Kind.Power ? "PowerHint" : Source ? "SourceHint" :
+            Kind == Kind.Lumber ? "LumberHint" : Kind == Kind.Heater ? "HeaterHint" :
+            Inventory ? "InventoryHint" : Kind == Kind.Radbolt ? "BoltHint" :
+            Bottles ? "BottleHint" : Kind == Kind.Display ? "DisplayHint" : Sink ? "WarnSink" :
+            Group == Module.Resources ? "EnableHint" : "ArtHint";
+        internal bool Bottles => Kind == Kind.BottleBin || Kind == Kind.CanisterBin;
+        internal bool Sink => Bottles || (Kind >= Kind.GasSink && Kind <= Kind.Bin);
+        internal bool Inventory => (Kind >= Kind.Stock && Kind <= Kind.Seeds) || Kind == Kind.Medicine || Kind == Kind.Wardrobe || Kind == Kind.Lumber;
+        internal bool HasChoice => Source ||
+            Kind == Kind.Rail || Kind == Kind.Bin;
+        internal bool Hazard => Sink || Kind == Kind.Radbolt;
+        internal bool Feeder => Kind == Kind.Feeder || Kind == Kind.Fish;
+
+        private Design(Kind kind, string category, string relative, int height = 1,
+            BuildLocationRule rule = BuildLocationRule.OnFloor, int width = 1)
+        {
+            Kind = kind;
+            Category = category;
+            Relative = relative;
+            Icon = "onikit_" + kind.ToString().ToLowerInvariant() + "_kanim";
+            Animation = Icon;
+            Width = width;
+            Height = height;
+            Placement = rule;
+        }
+
+        internal static readonly Design[] All =
+        {
+            new Design(Kind.Power, "Power", "Battery", 2),
+            new Design(Kind.GasSource, "HVAC", "GasVent", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.LiquidSource, "Plumbing", "LiquidVent", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.Stock, "Base", "StorageLocker", 2),
+            new Design(Kind.Fridge, "Food", "Refrigerator", 2),
+            new Design(Kind.Feeder, "Food", "CreatureFeeder", 2),
+            new Design(Kind.Fish, "Food", "FishFeeder", 3, BuildLocationRule.Anywhere),
+            new Design(Kind.Seeds, "Base", "StorageLocker", 2),
+            new Design(Kind.Rail, "Conveyance", "SolidConduitInbox", 2, BuildLocationRule.Anywhere),
+            new Design(Kind.Radbolt, "HEP", "HighEnergyParticleSpawner", 2, BuildLocationRule.NotInTiles),
+            new Design(Kind.GasSink, "HVAC", "GasVent", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.LiquidSink, "Plumbing", "LiquidVent", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.RailSink, "Conveyance", "SolidConduitOutbox", 2, BuildLocationRule.Anywhere),
+            new Design(Kind.Bin, "Base", "StorageLocker", 2),
+            new Design(Kind.Ceiling, "Furniture", "CeilingLight", 1, BuildLocationRule.OnCeiling),
+            new Design(Kind.Sconce, "Furniture", "CeilingLight", 1, BuildLocationRule.OnWall),
+            new Design(Kind.Lamp, "Furniture", "FloorLamp", 2),
+            new Design(Kind.Night, "Furniture", "FloorLamp", 2),
+            new Design(Kind.Grow, "Furniture", "CeilingLight", 1, BuildLocationRule.OnCeiling),
+            new Design(Kind.GlowTile, "Base", "Tile", 1, BuildLocationRule.Tile),
+            new Design(Kind.Frame, "Furniture", "Canvas", 2, BuildLocationRule.Anywhere, 2),
+            new Design(Kind.Statue, "Furniture", "Sculpture", 3),
+            new Design(Kind.Wall, "Base", "ExteriorWall", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.Mood, "Furniture", "FloorLamp"),
+            new Design(Kind.Medicine, "Medical", "Apothecary", 2),
+            new Design(Kind.Wardrobe, "Furniture", "StorageLocker", 2),
+            new Design(Kind.BottleBin, "Plumbing", "LiquidPumpingStation", 2),
+            new Design(Kind.CanisterBin, "HVAC", "GasBottler", 2),
+            new Design(Kind.Display, "Furniture", "ItemPedestal", 1, BuildLocationRule.OnWall),
+            new Design(Kind.Lumber, "Base", "StorageLocker", 2, BuildLocationRule.OnFloor, 3),
+            new Design(Kind.Heater, "Utilities", "SpaceHeater", 2)
+        };
+
+        internal static Design For(Kind kind) => All[(int)kind];
+
+        internal static void Localize()
+        {
+            NativeSettings.Localize();
+            foreach (var design in All)
+            {
+                string prefix = "STRINGS.BUILDINGS.PREFABS." + design.Id.ToUpperInvariant();
+                Strings.Add(prefix + ".NAME", T(design.Kind.ToString()));
+                Strings.Add(prefix + ".DESC", "OniKit · " + T(design.Group.ToString()));
+                Strings.Add(prefix + ".EFFECT", T(design.Hint));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlanBuildingToggle), nameof(PlanBuildingToggle.Config))]
+    internal static class PlanIcon
+    {
+        private static void Postfix(BuildingDef def, Image ___buildingIcon)
+        {
+            if (___buildingIcon == null || def.BuildingComplete == null ||
+                def.BuildingComplete.GetComponent<KitDevice>() == null) return;
+            // 网格视图的第二行名称会占用图标下沿。固定锚点，切换分类时不会反复上移。
+            var rect = ___buildingIcon.rectTransform;
+            rect.pivot = new Vector2(rect.pivot.x, .27f);
+        }
+    }
+
+    [HarmonyPatch(typeof(GeneratedBuildings), nameof(GeneratedBuildings.LoadGeneratedBuildings))]
+    internal static class Register
+    {
+        internal static bool Ready;
+        private static void Prefix()
+        {
+            Design.Localize();
+            Ready = true;
+            foreach (var d in Design.All)
+            {
+                if (!TUNING.BUILDINGS.PLANSUBCATEGORYSORTING.TryGetValue(d.Relative, out var sub))
+                    sub = "uncategorized";
+                TUNING.BUILDINGS.PLANSUBCATEGORYSORTING[d.Id] = sub;
+                ModUtil.AddBuildingToPlanScreen(d.Category, d.Id, sub);
+            }
+        }
+    }
+
+    // 游戏按类型发现建筑。只使用已加载的动画引用，每一项分别注册独立的建筑与存档 ID。
+    public abstract class KitConfig : IBuildingConfig
+    {
+        private readonly Design design;
+        protected KitConfig(Kind kind) { design = Design.For(kind); }
+
+        public override BuildingDef CreateBuildingDef()
+        {
+            var d = design;
+            var def = BuildingTemplates.CreateBuildingDef(d.Id, d.Width, d.Height, d.Animation,
+                50, 5f, new[] { 50f }, TUNING.MATERIALS.RAW_METALS, 1600f, d.Placement,
+                d.Group == Module.Art ? new EffectorValues(d.Light ? 10 : 20, 4) : new EffectorValues(0, 0),
+                new EffectorValues(0, 0), 0.2f);
+            def.ShowInBuildMenu = Modules.Current.Enabled(d.Group);
+            def.Floodable = false;
+            def.Overheatable = false;
+            def.AudioCategory = "Metal";
+            if (d.Light || d.Group == Module.Resources)
+                def.LogicInputPorts = LogicOperationalController.CreateSingleInputPortList(CellOffset.none);
+            switch (d.Kind)
+            {
+                case Kind.Power:
+                    def.RequiresPowerOutput = true;
+                    def.GeneratorWattageRating = 40000f;
+                    def.GeneratorBaseCapacity = 40000f;
+                    def.PowerOutputOffset = CellOffset.none;
+                    break;
+                case Kind.GasSource: def.OutputConduitType = ConduitType.Gas; break;
+                case Kind.LiquidSource: def.OutputConduitType = ConduitType.Liquid; break;
+                case Kind.Rail: def.OutputConduitType = ConduitType.Solid; break;
+                case Kind.GasSink: def.InputConduitType = ConduitType.Gas; break;
+                case Kind.LiquidSink: def.InputConduitType = ConduitType.Liquid; break;
+                case Kind.RailSink: def.InputConduitType = ConduitType.Solid; break;
+                case Kind.Radbolt:
+                    def.UseHighEnergyParticleOutputPort = true;
+                    def.HighEnergyParticleOutputOffset = new CellOffset(0, 1);
+                    break;
+                case Kind.GlowTile:
+                    BuildingTemplates.CreateFoundationTileDef(def);
+                    def.Entombable = false;
+                    def.UseStructureTemperature = false;
+                    def.SceneLayer = Grid.SceneLayer.TileMain;
+                    def.DragBuild = true;
+                    break;
+                case Kind.Wall:
+                    def.ObjectLayer = ObjectLayer.Backwall;
+                    def.SceneLayer = Grid.SceneLayer.Backwall;
+                    def.Entombable = false;
+                    def.DragBuild = true;
+                    break;
+            }
+            def.UtilityInputOffset = CellOffset.none;
+            def.UtilityOutputOffset = CellOffset.none;
+            return def;
+        }
+
+        public override void ConfigureBuildingTemplate(GameObject go, Tag prefab_tag)
+        {
+            switch (design.Kind)
+            {
+                case Kind.Feeder: new CreatureFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
+                case Kind.Fish: new FishFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
+                case Kind.Display:
+                    new ItemPedestalConfig().ConfigureBuildingTemplate(go, prefab_tag);
+                    go.GetComponent<SingleEntityReceptacle>().occupyingObjectRelativePosition = new Vector3(0, .26f, -1f);
+                    break;
+                case Kind.GlowTile:
+                    var tile = go.AddOrGet<SimCellOccupier>();
+                    tile.doReplaceElement = true;
+                    tile.notifyOnMelt = true;
+                    break;
+            }
+        }
+
+        public override void ConfigurePost(BuildingDef def)
+        {
+            // 原版在所有动物注册后才生成饲料筛选表，缺少该步骤会使建筑详情界面报错。
+            if (design.Kind == Kind.Feeder) new CreatureFeederConfig().ConfigurePost(def);
+            if (design.Kind == Kind.Fish) new FishFeederConfig().ConfigurePost(def);
+        }
+
+        public override void DoPostConfigureComplete(GameObject go)
+        {
+            if (design.Group == Module.Resources || design.Light) go.AddOrGet<LogicOperationalController>();
+            if (design.Kind == Kind.Power) go.AddOrGet<Generator>();
+            if (design.Kind == Kind.Feeder) new CreatureFeederConfig().DoPostConfigureComplete(go);
+            if (design.Kind == Kind.Fish) new FishFeederConfig().DoPostConfigureComplete(go);
+            if (design.Inventory) StockCatalog.Configure(go, design);
+            if (design.Light)
+            {
+                var lamp = go.AddOrGet<Light2D>();
+                lamp.autoRespondToOperational = false;
+                lamp.drawOverlay = true;
+                lamp.shape = LightShape.Circle;
+                lamp.Range = 5f;
+                lamp.Lux = 0;
+                lamp.FalloffRate = 0.5f;
+                lamp.Color = lamp.overlayColour = Color.white;
+            }
+            var device = go.AddOrGet<KitDevice>();
+            device.Kind = design.Kind;
+            if (design.Kind == Kind.Display) return;
+            go.AddOrGet<CopyBuildingSettings>();
+            if (design.Source)
+                go.AddOrGet<Filterable>().filterElementState = design.Kind == Kind.GasSource
+                    ? Filterable.ElementState.Gas : Filterable.ElementState.Liquid;
+            if (design.Kind == Kind.Radbolt) go.AddOrGet<KitDirection>();
+            if ((design.HasChoice && !design.Source) || design.Group == Module.Art)
+                go.AddOrGet<KitChoice>();
+        }
+    }
+    public sealed class KitLumberConfig : KitConfig { public KitLumberConfig() : base(Kind.Lumber) { } }
+    public sealed class KitHeaterConfig : KitConfig { public KitHeaterConfig() : base(Kind.Heater) { } }
+    public sealed class KitMedicineConfig : KitConfig { public KitMedicineConfig() : base(Kind.Medicine) { } }
+    public sealed class KitWardrobeConfig : KitConfig { public KitWardrobeConfig() : base(Kind.Wardrobe) { } }
+    public sealed class KitBottleBinConfig : KitConfig { public KitBottleBinConfig() : base(Kind.BottleBin) { } }
+    public sealed class KitCanisterBinConfig : KitConfig { public KitCanisterBinConfig() : base(Kind.CanisterBin) { } }
+    public sealed class KitDisplayConfig : KitConfig { public KitDisplayConfig() : base(Kind.Display) { } }
+    public sealed class KitPowerConfig : KitConfig { public KitPowerConfig() : base(Kind.Power) { } }
+    public sealed class KitGasSourceConfig : KitConfig { public KitGasSourceConfig() : base(Kind.GasSource) { } }
+    public sealed class KitLiquidSourceConfig : KitConfig { public KitLiquidSourceConfig() : base(Kind.LiquidSource) { } }
+    public sealed class KitStockConfig : KitConfig { public KitStockConfig() : base(Kind.Stock) { } }
+    public sealed class KitFridgeConfig : KitConfig { public KitFridgeConfig() : base(Kind.Fridge) { } }
+    public sealed class KitFeederConfig : KitConfig { public KitFeederConfig() : base(Kind.Feeder) { } }
+    public sealed class KitFishConfig : KitConfig { public KitFishConfig() : base(Kind.Fish) { } }
+    public sealed class KitSeedsConfig : KitConfig { public KitSeedsConfig() : base(Kind.Seeds) { } }
+    public sealed class KitRailConfig : KitConfig { public KitRailConfig() : base(Kind.Rail) { } }
+    public sealed class KitRadboltConfig : KitConfig { public KitRadboltConfig() : base(Kind.Radbolt) { } }
+    public sealed class KitGasSinkConfig : KitConfig { public KitGasSinkConfig() : base(Kind.GasSink) { } }
+    public sealed class KitLiquidSinkConfig : KitConfig { public KitLiquidSinkConfig() : base(Kind.LiquidSink) { } }
+    public sealed class KitRailSinkConfig : KitConfig { public KitRailSinkConfig() : base(Kind.RailSink) { } }
+    public sealed class KitBinConfig : KitConfig { public KitBinConfig() : base(Kind.Bin) { } }
+    public sealed class KitCeilingConfig : KitConfig { public KitCeilingConfig() : base(Kind.Ceiling) { } }
+    public sealed class KitSconceConfig : KitConfig { public KitSconceConfig() : base(Kind.Sconce) { } }
+    public sealed class KitLampConfig : KitConfig { public KitLampConfig() : base(Kind.Lamp) { } }
+    public sealed class KitNightConfig : KitConfig { public KitNightConfig() : base(Kind.Night) { } }
+    public sealed class KitGrowConfig : KitConfig { public KitGrowConfig() : base(Kind.Grow) { } }
+    public sealed class KitGlowTileConfig : KitConfig { public KitGlowTileConfig() : base(Kind.GlowTile) { } }
+    public sealed class KitFrameConfig : KitConfig { public KitFrameConfig() : base(Kind.Frame) { } }
+    public sealed class KitStatueConfig : KitConfig { public KitStatueConfig() : base(Kind.Statue) { } }
+    public sealed class KitWallConfig : KitConfig { public KitWallConfig() : base(Kind.Wall) { } }
+    public sealed class KitMoodConfig : KitConfig { public KitMoodConfig() : base(Kind.Mood) { } }
+}

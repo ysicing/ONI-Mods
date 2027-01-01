@@ -1,19 +1,28 @@
 # ONI-Mods
 
-ysicing 的《缺氧》（Oxygen Not Included）模组合集。每个模组独立维护，使用说明、构建脚本和许可证都在对应目录中。
+ysicing 的《缺氧》（Oxygen Not Included）模组合集。两个模组都适用于「眼冒金星」（Spaced Out!）U60-766861，可独立安装，也可以一起使用。
 
-| 模组 | 功能 | 游戏版本 | 许可证 |
+| 模组 | 版本 | 主要功能 | 许可证 |
 | --- | --- | --- | --- |
-| [OniStart · 开局管理](OniStart/) | 自定义星群和世界特质，保存开局队伍预设，调整打印舱候选人、补给包和刷新规则 | 眼冒金星 · U60-766861 | [Apache-2.0](OniStart/LICENSE) |
+| [OniStart · 开局管理](OniStart/README.md) | 0.3.0 | 自定义星群和世界特质，保存开局队伍预设，调整打印舱候选人、补给包和刷新规则 | [Apache-2.0](OniStart/LICENSE) |
+| [OniKit · 基地工具箱](OniKit/README.md) | 0.3.0 | 框选收集元素、快速施工、20 种无限资源建筑、11 种灯光与艺术建筑 | [Apache-2.0](OniKit/LICENSE) |
+
+## 游戏内入口
+
+- **OniStart** 在「选择一个目的地」页面按 **F6**，为本局选择星球特质。按 **F7** 调整开局人数、起始星特质、无限重抽和打印间隔。
+- **OniKit** 进入殖民地后点击屏幕上方的 **OniKit**，或按 **F8**。如果 F8 已被占用，使用 **Shift+F8**。模块开关和库存目标在主菜单的 **模组 → OniKit → 设置** 中统一调整。
 
 ## 构建与安装
 
-构建 OniStart 需要 Bash、Mono 和本机安装的游戏。可在仓库根目录执行以下命令。
+从源码构建需要 Bash、Mono（`mcs`）和本机游戏程序集。OniKit 还需要 Python 3.8+ 和 `rsvg-convert`（librsvg）。脚本默认使用 macOS 的 Steam 安装路径。其他平台可将 `ONI_MANAGED` 设为包含 `Assembly-CSharp.dll` 的目录。
 
-```bash
-./OniStart/build.sh test
-```
+在仓库根目录执行所需模组的命令。
 
-退出游戏后，将生成的 `OniStart/build/OniStart` 整个文件夹复制到游戏用户数据目录下的 `mods/Local/`，在模组页启用并重启。在「选择一个目的地」页面按 **F6** 为本局选择星球特质，按 **F7** 调整开局人数、起始星特质、无限重抽和打印间隔。
+| 模组 | 构建并测试 | 要复制的文件夹 |
+| --- | --- | --- |
+| OniStart | `./OniStart/build.sh test` | `OniStart/build/OniStart/` |
+| OniKit | `./OniKit/build.sh test` | `OniKit/build/OniKit/` |
 
-其他安装路径、模组冲突和预设配置见 [OniStart 使用说明](OniStart/README.md)。
+退出游戏，将生成的整个模组文件夹复制到游戏用户数据目录的 `mods/Local/` 下，在「模组」页启用并重启游戏。
+
+其他安装路径、模组冲突和预设配置见 [OniStart 使用说明](OniStart/README.md)。建筑图鉴、自动补货和升级注意事项见 [OniKit 使用说明](OniKit/README.md)。

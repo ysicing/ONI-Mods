@@ -1,0 +1,195 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using static OniKit.I18n;
+
+namespace OniKit
+{
+    internal static class KitTests
+    {
+        private static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+
+        private static void Languages()
+        {
+            var en = Read("en");
+            foreach (var lang in new[] { "en", "zh", "zh-Hant", "ko", "ru" })
+            {
+                var table = Read(lang);
+                Check(table.Count == en.Count, lang);
+                foreach (var entry in en)
+                {
+                    var value = table[entry.Key];
+                    Check(!string.IsNullOrWhiteSpace(value), lang + " " + entry.Key);
+                    var tokens = new Regex(@"\{[0-9]+\}");
+                    Check(tokens.Matches(value).Cast<Match>().Select(m => m.Value).OrderBy(x => x)
+                        .SequenceEqual(tokens.Matches(entry.Value).Cast<Match>().Select(m => m.Value).OrderBy(x => x)), entry.Key);
+                    string.Format(value, 42);
+                }
+                foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module) })
+                    foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
+            }
+            Select("zh_klei");
+            Check(T("Kit") == "基地工具箱", "zh");
+            Select("zh", new[] { "msgid \"\"", "\"Language: zh_TW\\n\"" });
+            Check(Language == "zh-Hant", "PO locale");
+            Select("zh-Hans-HK");
+            Check(Language == "zh", "script priority");
+            Select("zh-MO");
+            Check(Language == "zh-Hant", "Macau");
+            Select("ko_klei");
+            Check(Language == "ko", "Korean");
+            Select("ru_RU");
+            Check(Language == "ru", "Russian");
+            Select("de-DE");
+            Check(Language == "en", "fallback");
+            Select(null);
+            Check(Language == "en", "clear");
+            Console.WriteLine("5 languages, " + en.Count + " keys, placeholders and game locale changes passed");
+        }
+
+        // 直接检查打包后供游戏读取的符号。单看文件数量无法发现所有状态误用同一帧。
+        private static void Animation(Design d, string path)
+        {
+            var frames = new Dictionary<string, List<uint>>();
+            using (var reader = new BinaryReader(File.OpenRead(path + "_anim.bytes")))
+            {
+                reader.BaseStream.Position = 16;
+                int count = reader.ReadInt32();
+                for (int i = 0; i < count; i++)
+                {
+                    var state = new string(reader.ReadChars(reader.ReadInt32()));
+                    var layers = new List<uint>();
+                    frames.Add(state, layers);
+                    reader.BaseStream.Position += 8;
+                    int length = reader.ReadInt32();
+                    for (int j = 0; j < length; j++)
+                    {
+                        reader.BaseStream.Position += 16;
+                        int n = reader.ReadInt32();
+                        for (int k = 0; k < n; k++)
+                        {
+                            layers.Add(reader.ReadUInt32());
+                            reader.BaseStream.Position += 56;
+                        }
+                    }
+                }
+            }
+            Check(frames["ui"].Count == 1, "missing menu icon " + d.Id);
+            Check(!frames["ui"].Intersect(frames["place"]).Any(), "preview reused menu icon " + d.Id);
+            if (d.Group == Module.Resources)
+            {
+                Check(!frames["off"].SequenceEqual(frames["on"]), "inactive appearance " + d.Id);
+                Check(frames["working"].Distinct().Count() >= 5, "work frames " + d.Id);
+            }
+            if (d.Kind == Kind.Wall)
+            {
+                Check(frames["mosaic"].Distinct().Count() == 9, "individual wall cells");
+                Check(Enumerable.Range(1, Artwork.PatternCount).Select(i => frames["style" + i].Single())
+                    .Distinct().Count() == Artwork.PatternCount, "wall preview patterns");
+            }
+        }
+
+        private static void Main(string[] args)
+        {
+            Languages();
+            string settings = System.IO.Path.Combine(args[0], "modules.json");
+            Modules.Load(settings);
+            Check(Enum.GetValues(typeof(Module)).Cast<Module>().All(Modules.Current.Enabled),
+                "all modules default to enabled");
+            var draft = Modules.Current.Edit();
+            draft.Toggle(Module.Resources);
+            Check(Modules.Current.Resources && !File.Exists(settings), "unsaved changes must be isolated");
+            Check(draft.Save(), "save modules");
+            Modules.Load(settings);
+            Check(!Modules.Current.Resources && Modules.Current.Capture && Modules.Current.Work && Modules.Current.Art,
+                "disabling resource devices must not affect any other module");
+            Check(Selection.SafeSize(64, 32) && !Selection.SafeSize(65, 32) &&
+                !Selection.SafeSize(int.MaxValue, int.MaxValue) && !Selection.SafeSize(0, 1), "area limits");
+            var area = new Selection { Tool = Tool.Vacuum };
+            Check(area.Protect && !area.Creative && area.Target < 0 && area.Matches(SimHashes.Water), "safe defaults");
+            area.Filter.Add(SimHashes.Hydrogen);
+            Check(!area.Matches(SimHashes.Oxygen) && area.Matches(SimHashes.Hydrogen), "include");
+            area.Exclude = true;
+            Check(area.Matches(SimHashes.Oxygen) && !area.Matches(SimHashes.Hydrogen), "exclude");
+            Check(Selection.ProtectLiquid(.1f, true, true, false) && Selection.ProtectLiquid(50, false, false, false)
+                && Selection.ProtectLiquid(50, true, true, true) && !Selection.ProtectLiquid(50, true, true, false), "locks");
+            foreach (Tool tool in Enum.GetValues(typeof(Tool)))
+            {
+                area.Tool = tool;
+                Check(area.NeedsCreative == (tool == Tool.Habitat || tool == Tool.WaterLock || tool == Tool.Fill), tool.ToString());
+                Check(area.NeedsPoint == (tool == Tool.Sweep || tool == Tool.Move || tool == Tool.Release), tool.ToString());
+            }
+            Check(Design.All.Length == 31 && Design.All.Select(d => d.Id).Distinct().Count() == 31, "distinct ids");
+            Check(Design.All.Select(d => d.Icon).Distinct().Count() == Design.All.Length, "unique building icons");
+            foreach (var d in Design.All)
+            {
+                Check(Design.For(d.Kind) == d, d.Id);
+                string name = "onikit_" + d.Kind.ToString().ToLowerInvariant();
+                Check(d.Icon == name + "_kanim", "icon does not match " + d.Id);
+                string path = Path.Combine("build", "OniKit", "anim", "assets", name, name);
+                foreach (var suffix in new[] { ".png", "_anim.bytes", "_build.bytes" })
+                    Check(File.Exists(path + suffix) && new FileInfo(path + suffix).Length > 0, path + suffix);
+                Animation(d, path);
+                Check(d.Icon == d.Animation, "preview does not match " + d.Id);
+            }
+            Check(Design.For(Kind.Seeds).Id == "OniKitSeeds" && (int)Kind.Mood == 23, "old save ids");
+            Check(Design.All.Count(d => d.Group == Module.Resources) == 20, "resource count");
+            Check(Design.All.Count(d => d.Group == Module.Art) == 11, "art count");
+            foreach (var d in Design.All)
+            {
+                Check(ResearchGate.Requirement(d, 0) == null, "default unlock");
+                if (d.Group == Module.Resources)
+                    Check(ResearchGate.Requirement(d, 1) != ResearchGate.Requirement(d, 2), d.Id);
+                else Check(ResearchGate.Requirement(d, 2) == null, "art research");
+            }
+            Check(Design.For(Kind.CanisterBin).Hazard && Design.For(Kind.BottleBin).Hazard, "confirm disposal");
+            Check(KitDevice.Lower(273.15f) == 0 && KitDevice.Upper(373.15f) == 100, "phase bounds");
+            Check(KitDevice.Lower(0) == -273.1f && KitDevice.Upper(10000) == 9726.8f, "simulation limits");
+            Check(KitDevice.Lower(0) < KitDevice.Upper(2) && KitDevice.Upper(2) < -270, "solid super coolant");
+            Check(KitDevice.Lower(3825) < KitDevice.Upper(5100) && KitDevice.Lower(6203) < KitDevice.Upper(10000),
+                "molten carbon and tungsten gas");
+            draft = Modules.Current.Edit();
+            foreach (var module in new[] { Module.Capture, Module.Work, Module.Art }) draft.Toggle(module);
+            Check(!draft.AnyEnabled && Modules.Current.AnyEnabled, "hide the toolbox only when all modules are off");
+            draft.ResearchLevel = 2;
+            Check(draft.Save(), "save unlock rules");
+            Modules.Load(settings);
+            Check(Modules.Current.ResearchLevel == 2 && !Modules.Current.AnyEnabled, "research persistence");
+            File.WriteAllText(settings, "{\"Work\":false}");
+            Modules.Load(settings);
+            Check(!Modules.Current.Work && Modules.Current.Capture && Modules.Current.Art && Modules.Current.Resources,
+                "preserve previous choices and default missing fields to on");
+            Check(Modules.Current.StockKg == 1000 && Modules.Current.StockUnits == 10, "legacy settings use stock defaults");
+            draft = Modules.Current.Edit();
+            draft.StockKg = 250;
+            draft.StockUnits = 7;
+            Check(Modules.Current.StockKg == 1000 && draft.Save(), "edit stock limits");
+            Modules.Load(settings);
+            Check(Modules.Current.StockKg == 250 && Modules.Current.StockUnits == 7, "stock settings persist");
+            File.WriteAllText(settings, "{\"StockKg\":-1,\"StockUnits\":101}");
+            Modules.Load(settings);
+            Check(Modules.Current.StockKg == 1000 && Modules.Current.StockUnits == 10, "invalid stock limits");
+            foreach (var d in Design.All.Where(d => d.Group == Module.Resources))
+            {
+                Check(d.StartsRunning != d.Hazard, "automatic supply / explicit hazardous action " + d.Id);
+                if (d.Inventory) Check(!d.HasControls && !d.HasChoice, "no local stock sliders " + d.Id);
+            }
+            Check(StockCatalog.StableTemperature(232.15f, 0, 273.15f) == 232.15f, "ice");
+            Check(StockCatalog.StableTemperature(300, 0, 1800) == 300, "steel");
+            Check(StockCatalog.StableTemperature(295, 0, 2) == 1, "phase protection");
+            Console.WriteLine("Module drafts, defaults, persistence and resource startup passed");
+            Console.WriteLine("31 distinct building icons, packaged KAnim files and custom feeder animations passed");
+            Check(KitDevice.Deficit(100, 40, 100) == 60, "refill");
+            Check(KitDevice.Deficit(100, 120, 60) == 0, "keep excess stock");
+            Check(KitDevice.Deficit(100, 80, 5) == 5, "capacity");
+            Check(Artwork.Lux(1500, false, 0) == 1500 && Artwork.Lux(1500, true, 0) == 0 &&
+                Artwork.Lux(1500, true, 10) == 150, "night");
+            Console.WriteLine("Area, filters, lock protection, creative mode, 31 buildings, stock limits and night lighting passed");
+        }
+    }
+}

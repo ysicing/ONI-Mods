@@ -1,0 +1,235 @@
+"""由原创图像和矢量部件生成独立菜单、预览和分层运行状态，尺寸以每格 200 个动画单位计。"""
+from pathlib import Path
+from struct import pack
+import json
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+
+def integer(*values):
+    return pack("<" + "I" * len(values), *values)
+
+
+def floats(*values):
+    return pack("<" + "f" * len(values), *values)
+
+
+def string(text):
+    raw = text.encode("utf-8")
+    return integer(len(raw)) + raw
+
+
+def symbol_id(name):
+    # Klei 的符号编号采用不区分大小写的 SDBM。
+    value = 0
+    for char in name.lower():
+        value = (value * 65599 + ord(char)) & 0xffffffff
+    return value
+
+
+def drawing(element):
+    return "".join(ET.tostring(child, encoding="unicode") for child in element)
+
+
+def write_kanim(folder, name, sprites, states, columns, rows, slot, bounds):
+    # 图集坐标从左上起算。每格留两像素，防止缩放时采到旁边的图层。
+    table = integer(len(sprites))
+    build = b"BILD" + integer(10, len(sprites), len(sprites)) + string(name)
+    for index, (symbol, (_, width, height)) in enumerate(sprites.items()):
+        code = symbol_id(symbol)
+        table += integer(code) + string(symbol)
+        build += integer(code, code, 0, 0, 1)
+        x, y = index % columns, index // columns
+        u, v = 2 / slot[0], 2 / slot[1]
+        if symbol == "ui":
+            scale = min((slot[0] - 4) / width, (slot[1] - 4) / height)
+            u, v = (1 - width * scale / slot[0]) / 2, (1 - height * scale / slot[1]) / 2
+        build += integer(0, 1, 0) + floats(0, 0, width, height, (x + u) / columns,
+            (y + v) / rows, (x + 1 - u) / columns, (y + 1 - v) / rows)
+    (folder / (name + "_build.bytes")).write_bytes(build + table)
+
+    frames = [frame for sequence in states.values() for frame in sequence]
+    anim = b"ANIM" + integer(5, sum(map(len, frames)), len(frames), len(states))
+    for state, sequence in states.items():
+        anim += string(state) + integer(symbol_id(state)) + floats(5) + integer(len(sequence))
+        for frame in sequence:
+            w, h = sprites["ui"][1:] if state == "ui" else bounds
+            y = 0 if state == "ui" else -h / 2
+            anim += floats(0, y, w, h) + integer(len(frame))
+            for symbol in frame:
+                code = symbol_id(symbol)
+                anim += integer(code, 0, code, 0) + floats(1, 1, 1, 1)
+                anim += floats(1, 0, 0, 1, 0, y, 0)
+    (folder / (name + "_anim.bytes")).write_bytes(anim + integer(max(map(len, frames))) + table)
+
+
+def stained_glass(sprites, states, bounds):
+    # 预设花纹只存灰度，游戏按所选颜色着色。自绘模式的九块玻璃独立着色。
+    patterns = [
+        "M0 16H64M0 48H64M16 0V16M48 16V48M16 48V64",
+        "M0 32 32 0 64 32 32 64Z M17 32 32 17 47 32 32 47Z",
+        "M0 8 32 24 64 8M0 40 32 56 64 40M32 24V56",
+        "M16 0h32l16 32-16 32H16L0 32ZM0 32H64",
+        "M32 0Q0 0 0 32T32 64T64 32T32 0ZM32 0V64M0 32H64",
+        "M0 0 64 64M32 0 64 32M0 32 32 64M0 64 64 0M0 32 32 0M32 64 64 32",
+        "M0 16H64M0 32H64M0 48H64M16 0V64M32 0V64M48 0V64",
+        "M32 3 40 24 61 32 40 40 32 61 24 40 3 32 24 24Z",
+        "M0 0H64V64H0ZM8 8H56V56H8ZM16 16H48V48H16Z",
+        "M0 48Q32 8 64 48M0 32Q32-8 64 32M0 64Q32 24 64 64",
+        "M0 32Q0 2 32 32Q62 0 64 32Q62 64 32 32Q0 64 0 32Z",
+        "M0 0 32 32 0 64M64 0 32 32 64 64M32 0V64",
+        "M0 16H48V48H16V32H32M0 0H64V64H0Z",
+        "M32 0Q0 32 32 64Q64 32 32 0ZM0 32Q32 0 64 32Q32 64 0 32Z",
+        "M0 20H64M0 44H64M20 0V64M44 0V64",
+        "M0 0Q64 0 64 64Q0 64 0 0ZM0 64Q0 0 64 0Q64 64 0 64Z",
+        "M0 0V64M16 0V64M32 0V64M48 0V64M64 0V64",
+        "M0 20q16-20 32 0t32 0M0 44q16-20 32 0t32 0",
+        "M0 10 32 0 64 10V54L32 64 0 54ZM0 10 32 32 64 10M32 32V64",
+        "M0 0H32V32H0ZM32 32H64V64H32Z",
+    ]
+    for index, path in enumerate(patterns, 1):
+        symbol = "style" + str(index)
+        art = '<rect width="64" height="64" fill="#909096"/>'
+        art += f'<path d="{path}" fill="none" stroke="#4d4d52" stroke-width="5"/>'
+        art += f'<path d="{path}" transform="translate(0 2)" fill="none" stroke="#dbdbde" stroke-width="2"/>'
+        sprites[symbol] = (art, *bounds)
+        states[symbol] = [[symbol]]
+    cells = []
+    for i in range(9):
+        x, y = i % 3 * 64 / 3, i // 3 * 64 / 3
+        symbol = "cell" + str(i)
+        sprites[symbol] = (f'<rect x="{x}" y="{y}" width="21.45" height="21.45" fill="#aaaab0"/>', *bounds)
+        cells.append(symbol)
+    states["mosaic"] = [cells]
+
+
+def assemble(icon, model):
+    width, height = [int(model.get("data-" + axis, "1")) for axis in ("width", "height")]
+    bounds = (200 * width, 200 * height)
+    iw, ih = map(float, icon.get("viewBox").split()[2:])
+    scale = 184 / max(iw, ih)
+    # 界面按原图比例裁掉槽位留白，场景各层共享同一锚点和占地。
+    ui = f'<svg width="{64*width}" height="{64*height}" viewBox="0 0 {iw} {ih}" preserveAspectRatio="xMidYMid meet">{drawing(icon)}</svg>'
+    sprites = {"ui": (ui, iw * scale, ih * scale)}
+    states = {"ui": [["ui"]]}
+    light = model.find("./{*}g[@data-light]")
+    body = "".join(ET.tostring(node, encoding="unicode") for node in model if node is not light)
+    body = f'<g class="shell">{body}</g>'
+    sprites["place"] = (body, *bounds)
+    sprites["off"] = (f'<g opacity=".93">{body}</g>', *bounds)
+    states.update(place=[["place"]], off=[["off"]], idle=[["off"]])
+    if model.get("id") == "Wall":
+        states.update(on=[["place"]], working=[["place"]])
+        stained_glass(sprites, states, bounds)
+        return sprites, states, bounds
+
+    overlay = []
+    if light is not None:
+        sprites["glow"] = (f'<g class="shell">{drawing(light)}</g>', *bounds)
+        overlay = ["glow"]
+    sprites["on"] = (body, *bounds)
+    states["on"] = [overlay + ["on"]]
+    states["working"] = [overlay + ["on"]]
+    return sprites, states, bounds
+
+
+def resource_art(kind, spec):
+    from base64 import b64encode
+    from struct import unpack
+
+    directory = Path(__file__).with_name("resources")
+    bounds = (spec["w"] * 200, spec["h"] * 200)
+    width, height = (n * .32 for n in bounds)
+    sw, sh = spec["width"], spec["height"]
+    scale = min(width / sw, height / sh)
+    x = (width - sw * scale) / 2
+    y = height - sh * scale
+
+    def picture(name, menu=False):
+        data = (directory / (name + ".png")).read_bytes()
+        iw, ih = unpack(">II", data[16:24])
+        encoded = b64encode(data).decode("ascii")
+        align = "xMidYMid" if menu else "xMidYMax"
+        svg = (f'<image width="{width}" height="{height}" preserveAspectRatio="{align} meet" '
+               f'xlink:href="data:image/png;base64,{encoded}"/>')
+        return svg, iw, ih
+
+    ui, iw, ih = picture(kind + "Icon", True)
+    body = picture(kind)[0]
+    ui_scale = 184 / max(iw, ih)
+    transform = f'translate({x} {y}) scale({scale})'
+    outline = (f'<path transform="{transform}" d="{spec["outline"]}" fill="#5ab8f5" fill-opacity=".32" '
+               f'stroke="#d6f5ff" stroke-width="5" stroke-linejoin="round" stroke-dasharray="14 10"/>')
+    sprites = {
+        "ui": (ui, iw * ui_scale, ih * ui_scale),
+        "place": (f'<g opacity=".35">{body}</g>' + outline, *bounds),
+        "body": (body, *bounds),
+    }
+    idle = "body"
+    if kind == "Stock":
+        empty = picture("StockEmpty")[0]
+        shapes = ("M3 43 11 18 47 5 62 7 69 32 35 47 10 46Z",
+                  "M3 39 15 16 41 3 54 7 67 34 58 46 14 47Z")
+        for i in range(4):
+            sx, sy = 86 + 80 * (i % 2), 246 + 161 * (i // 2) + 10 * (i % 2)
+            empty += (f'<path transform="{transform} translate({sx} {sy}) scale({1.035 if i % 2 else 1.22})" '
+                      f'd="{shapes[i // 2]}" fill="#a0d6ff" fill-opacity=".1" stroke="#daf3ff" '
+                      'stroke-width="4" stroke-linejoin="round" stroke-dasharray="8 7"/>')
+        sprites["empty"] = (empty, *bounds)
+        idle = "empty"
+    # 底座指示灯单独分层，空柜和蓝图不显示已装满的货架。
+    def lamp(color, opacity):
+        return (f'<rect x="{width/2 - 5}" y="{height - 9}" width="10" height="3.4" rx=".7" '
+                f'stroke="#261c27" stroke-width=".7" fill="{color}" fill-opacity="{opacity}"/>', *bounds)
+
+    sprites["off"] = lamp("#6b6575", 1)
+    sprites["on"] = lamp("#ffd56e", 1)
+    states = {"ui": [["ui"]], "place": [["place"]], "off": [["off", idle]],
+              "idle": [["on", idle]], "on": [["on", idle]], "working": []}
+    for index, strength in enumerate((.6, .84, 1, .78)):
+        label = "pulse" + str(index)
+        sprites[label] = lamp("#82ffac", strength)
+        states["working"].append([label, "body"])
+    if kind == "Fish":
+        # 鱼食器的原生投料组件会查找并替换这些符号。
+        for symbol in ("ball", "feedball", "algae"):
+            sprites[symbol] = ('<circle cx="32" cy="55" r="3" fill="#eda744"/>', *bounds)
+    return sprites, states, bounds
+
+
+def compile_art(output):
+    namespace = "http://www.w3.org/2000/svg"
+    ET.register_namespace("", namespace)
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    sheet, models = (ET.parse(Path(__file__).with_name(filename)).getroot()
+                     for filename in ("buildings.svg", "models.svg"))
+    defs = ''.join(ET.tostring(root.find("{*}defs"), encoding="unicode") for root in (sheet, models))
+    resources = json.loads((Path(__file__).with_name("resources") / "sprites.json").read_text())
+    icons = {icon.get("id"): icon for icon in sheet.findall("{*}svg")}
+    for kind in sorted(icons.keys() | resources.keys()):
+        name = "onikit_" + kind.lower()
+        if kind in resources:
+            sprites, states, bounds = resource_art(kind, resources[kind])
+        else:
+            model = models.find(f"./{{*}}g[@id='{kind}']")
+            if model is None:
+                raise ValueError("Missing model: " + kind)
+            sprites, states, bounds = assemble(icons[kind], model)
+        columns = 6 if len(sprites) > 12 else 3
+        rows = (len(sprites) + columns - 1) // columns
+        w, h = (n * 4 // 5 + 4 for n in bounds)
+        parts = [f'<svg xmlns="{namespace}" xmlns:xlink="http://www.w3.org/1999/xlink" width="{columns*w}" height="{rows*h}">', defs]
+        for i, (art, _, _) in enumerate(sprites.values()):
+            x, y = (i % columns) * w + 2, (i // columns) * h + 2
+            parts.append(f'<svg x="{x}" y="{y}" width="{w-4}" height="{h-4}" viewBox="0 0 {bounds[0]*.32} {bounds[1]*.32}">{art}</svg>')
+        parts.append("</svg>")
+        folder = output / name
+        folder.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["rsvg-convert", "-o", str(folder / (name + ".png"))],
+                       input="".join(parts).encode(), check=True)
+        write_kanim(folder, name, sprites, states, columns, rows, (w, h), bounds)
+
+
+if __name__ == "__main__":
+    compile_art(Path(sys.argv[1]))

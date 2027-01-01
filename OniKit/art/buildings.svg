@@ -1,0 +1,346 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="640" viewBox="0 0 768 640">
+  <defs>
+    <style>
+      .ink{stroke:#21212f;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+      .line{stroke:#21212f;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+      .glint{fill:none;stroke:#fff9da;stroke-width:2.4;stroke-linecap:round;opacity:.86}
+    </style>
+    <linearGradient id="brass" x2=".15" y2="1">
+      <stop stop-color="#ffed9e"/><stop offset=".48" stop-color="#fbb448"/><stop offset="1" stop-color="#ca632a"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".18" y2="1">
+      <stop stop-color="#bcffe7"/><stop offset=".56" stop-color="#52dcce"/><stop offset="1" stop-color="#16929f"/>
+    </linearGradient>
+    <linearGradient id="iron" x2=".18" y2="1">
+      <stop stop-color="#b5d1df"/><stop offset=".48" stop-color="#7f9aac"/><stop offset="1" stop-color="#45556f"/>
+    </linearGradient>
+    <linearGradient id="red" x2="0" y2="1">
+      <stop stop-color="#ffa882"/><stop offset=".52" stop-color="#f0645a"/><stop offset="1" stop-color="#a83951"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".1" y2="1">
+      <stop stop-color="#befbfe"/><stop offset=".45" stop-color="#5cc4ff"/><stop offset="1" stop-color="#4362bf"/>
+    </linearGradient>
+    <radialGradient id="bulb" cx=".4" cy=".32" r=".7">
+      <stop stop-color="#ffffff"/><stop offset=".6" stop-color="#fff091"/><stop offset="1" stop-color="#ff9b2c"/>
+    </radialGradient>
+    <g id="foot" class="ink">
+      <path fill="url(#iron)" d="M8 2h48l3 9q0 3-4 3H8q-4 0-3-4Z"/>
+      <path fill="#202333" d="M19 9h26v3H19z" stroke="none"/>
+      <path d="M11 6h40" class="glint"/>
+    </g>
+    <g id="gas" class="line">
+      <path d="M-13 8c-10-1-10-16 1-16 3-11 18-10 20 0 13-3 16 15 5 16Z" fill="url(#mint)"/>
+      <path class="glint" d="M-8-8q3-6 9-3"/>
+    </g>
+    <path id="drop" class="line" fill="url(#blue)" d="M0-17C-2-12-13-2-13 5A13 13 0 0 0 13 5C13-2 2-12 0-17Z"/>
+    <g id="source" class="ink">
+      <rect x="4" y="23" width="56" height="37" rx="10" fill="url(#iron)"/>
+      <rect x="10" y="28" width="44" height="26" rx="7" fill="#344354" class="line"/>
+      <path d="M15 21v-8h14V5l20 13-20 13v-8H15Z" fill="url(#mint)"/>
+      <path class="glint" d="M20 17h14v-5l6 4"/>
+    </g>
+    <g id="sink" class="ink">
+      <path fill="url(#iron)" d="M9 6h46l4 5-5 28-9 10H19L10 39 5 11Z"/>
+      <path class="line" fill="#382f42" d="M13 13h38l-4 21H17Z"/>
+      <path d="M4 39h17l11 9 11-9h17l-6 12-15 9H25l-15-9Z" fill="url(#red)"/>
+      <path d="M25 37l14 14m0-14L25 51" stroke-width="10"/>
+      <path d="M25 37l14 14m0-14L25 51" stroke="#ffdf9a" stroke-width="4"/>
+    </g>
+    <g id="track" class="ink">
+      <rect x="4" y="2" width="56" height="20" rx="8" fill="url(#iron)"/>
+      <g fill="#293040" stroke="none">
+        <circle cx="15" cy="12" r="5"/><circle cx="32" cy="12" r="5"/><circle cx="49" cy="12" r="5"/>
+      </g>
+      <path d="M13 11h1m16 0h1m16 0h1" class="glint"/>
+    </g>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#36426c"/><stop offset=".64" stop-color="#e69282"/><stop offset="1" stop-color="#ffcb79"/>
+    </linearGradient>
+  </defs>
+  <svg id="Power" x="8" y="4" width="112" height="116" viewBox="0 0 64 94">
+    <g class="ink">
+      <path d="M14 35V11h10v22m16 1V11h10v25" fill="url(#iron)"/>
+      <path d="M9 10l3-5h14l3 5-3 6H12Zm26 0 3-5h14l3 5-3 6H38Z" fill="url(#mint)"/>
+      <path fill="url(#iron)" d="M7 34l8-10h34l8 10-3 47H10Z"/>
+      <path fill="url(#brass)" d="M4 43l5-9 9-3h28l10 4 4 9-3 21-8 8H15l-8-8Z"/>
+      <path d="M7 44h8m-8 9h8m34-9h9m-9 9h9M8 61h8m32 0h9" class="line"/>
+      <circle cx="32" cy="51" r="19" fill="#283747"/>
+      <circle cx="32" cy="51" r="15" fill="none" stroke="#489099" stroke-width="2"/>
+      <path class="line" fill="#ffe06b" d="M35 29 17 54h12l-3 19 20-27H34l7-17Z"/>
+      <path d="M17 28h27M13 39l5-3" class="glint"/>
+      <use xlink:href="#foot" y="78"/>
+    </g>
+  </svg>
+  <svg id="GasSource" x="136" y="4" width="112" height="116" viewBox="0 0 64 64">
+    <use xlink:href="#source"/><use xlink:href="#gas" transform="translate(32 44) scale(.91)"/>
+  </svg>
+  <svg id="LiquidSource" x="264" y="4" width="112" height="116" viewBox="0 0 64 64">
+    <use xlink:href="#source"/><use xlink:href="#drop" transform="translate(32 43) scale(.85)"/>
+    <path d="M26 45q-1 4 4 6" class="glint"/>
+  </svg>
+  <svg id="GasSink" x="136" y="132" width="112" height="116" viewBox="0 0 64 64">
+    <use xlink:href="#sink"/><use xlink:href="#gas" transform="translate(32 22) scale(.88)"/>
+  </svg>
+  <svg id="LiquidSink" x="264" y="132" width="112" height="116" viewBox="0 0 64 64">
+    <use xlink:href="#sink"/><use xlink:href="#drop" transform="translate(32 19) scale(.82)"/>
+    <path d="M26 21q-1 4 4 6" class="glint"/>
+  </svg>
+  <svg id="Stock" x="392" y="4" width="112" height="116" viewBox="0 0 64 98">
+    <g class="ink">
+      <rect x="7" y="9" width="50" height="80" rx="7" fill="url(#brass)"/>
+      <rect x="12" y="22" width="40" height="49" rx="4" fill="#394151"/>
+      <path fill="url(#iron)" d="M4 11l6-6h44l6 6v7H4Z"/>
+      <path fill="#f5c979" d="m17 38 15-8 15 8v17l-15 9-15-9Z"/>
+      <path d="m17 38 15 9 15-9m-15 9v17m-8-30 15 9v8" fill="none" class="line"/>
+      <path d="M15 78h21m7 0h4" stroke-width="4"/>
+      <path class="glint" d="M12 10h33M23 38l9-5"/>
+      <use xlink:href="#foot" y="82"/>
+    </g>
+  </svg>
+  <svg id="Fridge" x="520" y="4" width="112" height="116" viewBox="0 0 64 104">
+    <g class="ink">
+      <rect x="8" y="5" rx="12" width="48" height="94" fill="url(#blue)"/>
+      <rect x="9" y="6" rx="10" width="46" height="31" fill="#c0eaf3"/>
+      <path d="M9 36h46M15 24v6m0 16v15" stroke-width="4"/>
+      <path class="glint" d="M14 18q0-7 8-7h16 M49 45v32"/>
+      <path d="M36 48v31M23 56l26 15M23 71l26-15" stroke-width="6"/>
+      <path d="M36 48v31M23 56l26 15M23 71l26-15" stroke="#e5fcff" stroke-width="3"/>
+      <path d="M27 23h15" stroke="#2583af"/>
+      <use xlink:href="#foot" y="88"/>
+    </g>
+  </svg>
+  <svg id="Seeds" x="8" y="132" width="112" height="116" viewBox="0 0 64 88">
+    <g class="ink">
+      <rect x="7" y="28" width="50" height="49" rx="8" fill="#74ad73"/>
+      <path d="M32 36C31 14 20 9 7 11 8 27 17 34 32 31 33 14 42 4 58 4 59 22 50 32 32 31" fill="#a9de50"/>
+      <path d="m18 20 14 10 15-15m-15 15v11" class="line" fill="none"/>
+      <rect x="4" y="35" width="56" height="11" rx="4" fill="url(#mint)"/>
+      <path d="M15 67V47h34v20Z" fill="#304e4b"/>
+      <path d="M25 61c-10-6-6-11 1-10 8 1 7 14-1 10Zm11 3c-6-4 1-13 9-12 0 8-4 15-9 12Z" fill="#fbd685" class="line"/>
+      <path class="glint" d="M10 39h31M41 15l8-6"/>
+      <use xlink:href="#foot" y="72"/>
+    </g>
+  </svg>
+  <svg id="Bin" x="392" y="132" width="112" height="116" viewBox="0 0 64 85">
+    <g class="ink">
+      <path d="m9 23 6 52q1 6 6 6h23q5 0 6-6l5-52Z" fill="url(#iron)"/>
+      <path d="M23 20V6h18v14" fill="none" stroke-width="6"/>
+      <rect x="3" y="15" width="58" height="12" rx="4" fill="url(#red)"/>
+      <path d="m18 31 4 43m23-43-3 43" fill="none" stroke="#41516c" class="line"/>
+      <circle cx="32" cy="50" r="17" fill="url(#red)"/>
+      <path d="m25 43 14 14m0-14L25 57" stroke="#ffefcc" stroke-width="5"/>
+      <path d="M9 19h35" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Rail" x="520" y="132" width="112" height="116" viewBox="0 0 64 86">
+    <g class="ink">
+      <path d="M10 41h44v33H10Z" fill="url(#iron)"/>
+      <path d="M16 23h14V7h13v16h10L35 41Z" transform="rotate(-90 32 24)" fill="url(#mint)"/>
+      <path d="M7 35h31v30H7Z" fill="url(#brass)"/>
+      <path d="M19 35h8v12h-8Z" fill="#ffe5a5" class="line"/>
+      <path d="M44 42h13v23H44Z" fill="#f4bd75"/>
+      <path d="M11 60h14M11 40h4" class="glint"/>
+      <use xlink:href="#track" y="61"/>
+    </g>
+  </svg>
+  <svg id="RailSink" x="648" y="132" width="112" height="116" viewBox="0 0 64 86">
+    <g class="ink">
+      <path d="M11 10h42l-6 39H17Z" fill="#616981"/>
+      <path d="M16 6h32v29H16Z" fill="url(#brass)"/>
+      <path class="line" d="M28 6h8v12h-8Z" fill="#ffe5a5"/>
+      <path d="M4 24h13l15 14 15-14h13l-7 33-8 10H19l-8-10Z" fill="url(#red)"/>
+      <path d="M24 41l16 15m0-15L24 56" stroke-width="9"/>
+      <path d="M24 41l16 15m0-15L24 56" stroke="#ffefd2" stroke-width="4"/>
+      <use xlink:href="#track" y="61"/>
+    </g>
+  </svg>
+  <svg id="Radbolt" x="648" y="4" width="112" height="116" viewBox="0 0 64 106">
+    <g class="ink">
+      <path d="m17 68-7 25h44l-7-25" fill="url(#iron)"/>
+      <path d="M19 58V28h26v30Z" fill="#43586b"/>
+      <path d="M30 43 19 17h9l5-14 12 25h-9Z" fill="url(#mint)"/>
+      <path d="M9 31h13l5 11H11Zm46 0H42l-5 11h16Z" fill="url(#brass)"/>
+      <circle cx="32" cy="61" r="24" fill="url(#brass)"/>
+      <circle cx="32" cy="61" r="17" fill="#253344" class="line"/>
+      <path d="M29 56l-4-9q-8 4-8 14h10Zm8 0 3-9q7 4 7 14H37ZM29 66l-5 8q8 5 16 0l-5-8Z" fill="#a9f890" stroke="none"/>
+      <circle cx="32" cy="61" r="3" fill="#e1ffc0" stroke="none"/>
+      <path d="M13 57q2-10 10-13" class="glint"/>
+      <use xlink:href="#foot" y="90"/>
+    </g>
+  </svg>
+  <svg id="Ceiling" x="8" y="260" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <path d="M26 6h12v20H26Z" fill="url(#iron)"/>
+      <rect x="10" y="2" width="44" height="10" rx="3" fill="url(#iron)"/>
+      <path d="M18 30c-3 26 31 26 28 0Z" fill="url(#bulb)"/>
+      <path d="M5 34Q9 18 23 17h18q13 1 18 17Z" fill="url(#brass)"/>
+      <path d="m13 29 10-7h12m-18-16h20" class="glint"/>
+      <path d="m13 44-6 5m44-5 6 5M32 54v7" stroke-width="6"/>
+      <path d="m13 44-6 5m44-5 6 5M32 54v7" stroke="#ffdd66" stroke-width="2.5"/>
+    </g>
+  </svg>
+  <svg id="Sconce" x="136" y="260" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <rect x="3" y="6" width="13" height="52" rx="5" fill="url(#iron)"/>
+      <path d="M15 40h23V29h8v16l-5 6H15Z" fill="url(#brass)"/>
+      <circle cx="42" cy="23" r="16" fill="url(#bulb)"/>
+      <path d="M29 33h26l-5 8H34Z" fill="url(#iron)"/>
+      <path d="M35 21q2-7 9-7M8 15v18" class="glint"/>
+      <circle cx="16" cy="46" r="6" fill="url(#brass)" class="line"/>
+    </g>
+  </svg>
+  <svg id="Lamp" x="264" y="260" width="112" height="116" viewBox="0 0 64 112">
+    <g class="ink">
+      <rect x="27" y="25" width="10" height="75" rx="4" fill="url(#iron)"/>
+      <path d="M20 97q1-12 12-12t12 12Z" fill="url(#brass)"/>
+      <circle cx="32" cy="35" r="14" fill="url(#bulb)"/>
+      <path d="m5 36 10-28Q32 1 49 8l10 28Z" fill="url(#brass)"/>
+      <path d="M51 37v17M21 34l5-26m17 26L38 8" class="line" opacity=".7"/>
+      <circle cx="51" cy="55" r="4" fill="#f59c4b" class="line"/>
+      <path d="m14 27 5-15m11 43v19" class="glint"/>
+      <use xlink:href="#foot" y="96"/>
+    </g>
+  </svg>
+  <svg id="Night" x="392" y="260" width="112" height="116" viewBox="0 0 64 94">
+    <g class="ink">
+      <path d="M27 43h10v37H27Z" fill="url(#iron)"/>
+      <path d="M12 80l8-14h24l8 14Z" fill="#8171ba"/>
+      <circle cx="32" cy="31" r="27" fill="#414773"/>
+      <path d="M33 10C2 11 4 57 35 52c8-1 15-6 18-15-20 9-31-12-20-27Z" fill="url(#bulb)" class="line"/>
+      <path d="m44 11 3 7 7 2-7 3-3 7-3-7-7-3 7-2Z" stroke="none" fill="#f4f3ff"/>
+      <path d="M16 24q2-5 6-6m2 55h12" class="glint"/>
+      <use xlink:href="#foot" y="78"/>
+    </g>
+  </svg>
+  <svg id="Grow" x="520" y="260" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <path d="M11 2h8v13h-8Zm34 0h8v13h-8Z" fill="url(#iron)"/>
+      <rect x="3" y="9" width="58" height="17" rx="5" fill="url(#iron)"/>
+      <rect x="8" y="16" width="48" height="12" rx="5" fill="#fff29e"/>
+      <path d="m13 34-4 7m42-7 4 7m-23-7v5" stroke-width="6"/>
+      <path d="m13 34-4 7m42-7 4 7m-23-7v5" stroke="#ffde75" stroke-width="2.5"/>
+      <path d="M32 58Q15 61 13 44q17-4 19 12 3-18 20-17c0 13-5 19-20 19Z" fill="#a8e86a"/>
+      <path d="M13 21h28m-2 29 6-5" class="glint"/>
+    </g>
+  </svg>
+  <svg id="GlowTile" x="648" y="260" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <rect x="1" y="2" width="62" height="61" rx="4" fill="url(#iron)"/>
+      <path d="M2 19h60v26H2Z" fill="#263545"/>
+      <rect x="5" y="24" width="54" height="15" rx="5" fill="url(#bulb)" class="line"/>
+      <path d="M10 11h4m36 0h4M10 54h4m36 0h4M21 52h22" fill="none"/>
+      <path d="M11 29h38M21 10h19" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Mood" x="8" y="388" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <path d="M19 51V35h26v16Z" fill="url(#iron)"/>
+      <circle cx="32" cy="26" r="23" fill="#c0b1ff"/>
+      <path d="M11 28C25 32 26 10 47 13c8 9 6 18 2 24C37 26 24 46 14 37Z" fill="url(#mint)" class="line"/>
+      <path d="M15 39c15 6 19-14 34-2-7 14-25 15-34 2Z" fill="#fe819f" class="line"/>
+      <path d="M18 19q2-8 12-9" class="glint"/>
+      <use xlink:href="#foot" y="48"/>
+    </g>
+  </svg>
+  <svg id="Frame" x="136" y="388" width="112" height="116" viewBox="0 0 64 64" data-cells="2">
+    <g class="ink">
+      <rect x="2" y="2" width="60" height="60" rx="4" fill="url(#brass)"/>
+      <rect x="7" y="7" width="50" height="50" rx="1" fill="url(#sunset)" class="line"/>
+      <circle cx="39" cy="27" r="8" fill="#fff2af" stroke="none"/>
+      <path d="M8 36l12-10 25 24v6H8Z" fill="#985872" stroke="none"/>
+      <path d="m8 50 36-14 12 7v13H8Z" fill="#253449" stroke="none"/>
+      <path d="M6 4h31m7 0h9" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Statue" x="264" y="388" width="112" height="116" viewBox="0 0 64 128">
+    <g class="ink">
+      <path d="M13 117l5-35h28l5 35Z" fill="url(#iron)"/>
+      <path d="M10 84q-5-7 4-13h36q9 6 4 13Z" fill="url(#brass)"/>
+      <path d="m32 5 22 32-22 34L10 37Z" fill="url(#mint)" stroke-width="4"/>
+      <path d="m32 5 6 32-6 34-10-34Z" fill="#e2fff3" class="line"/>
+      <path d="M10 37h44m-29 60h14m-14 9h14" fill="none" class="line"/>
+      <path d="M8 28 4 19m52 9 4-9m-7 41 6 3M11 60l-6 3" stroke-width="5"/>
+      <path d="M8 28 4 19m52 9 4-9m-7 41 6 3M11 60l-6 3" stroke="#ffeea0" stroke-width="2"/>
+      <path d="M16 76h26" class="glint"/>
+      <use xlink:href="#foot" y="112"/>
+    </g>
+  </svg>
+  <svg id="Wall" x="392" y="388" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink">
+      <rect x="1" y="1" width="62" height="62" fill="#657f95"/>
+      <path d="M1 1h62v62H1Z" fill="url(#iron)" class="line"/>
+      <path d="m1 1 62 62M1 63 63 1" stroke="#465c72" class="line"/>
+      <path d="m32 8 24 24-24 24L8 32Z" fill="url(#mint)" class="line"/>
+      <path d="m32 19 13 13-13 13-13-13Z" fill="#4e687c" class="line"/>
+      <path d="m16 30 16-16 7 7" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Feeder" x="520" y="388" width="112" height="116" viewBox="0 0 64 93">
+    <g class="ink">
+      <path d="M19 8h35v40l-8 11v18H14V58l10-11Z" fill="url(#brass)"/>
+      <path d="M13 12q0-7 10-7h29q7 0 7 7v6H13Z" fill="url(#iron)"/>
+      <path d="M12 66V54h36v12Z" fill="#463441"/>
+      <g fill="#80442b" stroke="none">
+        <ellipse cx="37" cy="41" rx="8" ry="6"/>
+        <circle cx="28" cy="34" r="3.5"/><circle cx="36" cy="29" r="3.5"/><circle cx="45" cy="32" r="3.5"/>
+      </g>
+      <path d="M12 71q-3-16 11-11 5-15 15-2 11-7 14 13Z" fill="#9dd360" class="line"/>
+      <path d="M4 68h56l-7 21H11Z" fill="url(#red)"/>
+      <path d="M13 74h30M21 10h20" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Fish" x="648" y="388" width="112" height="116" viewBox="0 0 64 104">
+    <g class="ink">
+      <path d="M24 51h16v16H24Z" fill="url(#iron)"/>
+      <path d="M10 26q0-20 22-20t22 20Q53 44 43 53H21Q10 41 10 26Z" fill="#c4f6ff"/>
+      <path d="M12 29q10-7 20 0t20 0l-9 24H21Z" fill="#619caa" class="line"/>
+      <circle cx="21" cy="30" r="6" fill="#f6bc56" class="line"/>
+      <circle cx="34" cy="35" r="6" fill="#e48949" class="line"/>
+      <circle cx="44" cy="25" r="6" fill="#ffc471" class="line"/>
+      <rect x="19" y="4" width="26" height="9" rx="4" fill="url(#red)"/>
+      <path d="M7 51h50v15H7Z" fill="url(#red)"/>
+      <path d="M11 66h42v33H11Z" fill="url(#blue)"/>
+      <path d="M14 82q9-18 27-6l8-5v21l-8-5q-16 12-27-5Z" fill="#fff2bd" class="line"/>
+      <circle cx="24" cy="81" r="2" stroke="none" fill="#252638"/>
+      <path d="M14 56h29M17 23l3-5" class="glint"/>
+    </g>
+  </svg>
+  <svg id="Medicine" x="8" y="516" width="112" height="116" viewBox="0 0 64 90">
+    <g class="ink">
+      <path d="M21 19V7h22v12" fill="none"/>
+      <rect x="5" y="15" width="54" height="62" rx="9" fill="#f3e8cd"/>
+      <path d="M5 52h54v16a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9Z" fill="url(#red)"/>
+      <path d="M26 22h12v8h9v10h-9v8H26v-8h-9V30h9Z" fill="#f06668" class="line"/>
+      <path d="M25 62h14" class="glint"/><use xlink:href="#foot" y="74"/>
+    </g>
+  </svg>
+  <svg id="Wardrobe" x="136" y="516" width="112" height="116" viewBox="0 0 64 94">
+    <g class="ink">
+      <rect x="4" y="5" width="56" height="82" rx="5" fill="url(#iron)"/>
+      <rect x="10" y="13" width="44" height="62" rx="3" fill="#303546"/>
+      <path d="M26 28q-3-10 6-10t0 12v3" stroke="#eee5b9" fill="none" class="line" style="stroke:#eee5b9"/>
+      <path d="M25 32q7 10 14 0l12 8-5 13-4-2v16H22V51l-4 2-5-13Z" fill="url(#brass)" class="line"/>
+      <use xlink:href="#foot" y="78"/>
+    </g>
+  </svg>
+  <svg id="BottleBin" x="264" y="516" width="112" height="116" viewBox="0 0 64 91">
+    <g class="ink"><path d="M24 9h16v10q11 6 11 17v18H13V36q0-11 11-17Z" fill="#bee8ef"/>
+      <rect x="21" y="4" width="22" height="10" rx="3" fill="url(#iron)"/>
+      <use xlink:href="#drop" transform="translate(32 37) scale(.75)"/>
+      <use xlink:href="#sink" transform="translate(0 39) scale(1 .83)"/>
+    </g>
+  </svg>
+  <svg id="CanisterBin" x="392" y="516" width="112" height="116" viewBox="0 0 64 91">
+    <g class="ink"><rect x="11" y="9" width="42" height="52" rx="15" fill="url(#iron)"/>
+      <path d="M24 5h16v9H24Z" fill="url(#brass)"/><use xlink:href="#gas" transform="translate(32 31) scale(.85)"/>
+      <use xlink:href="#sink" transform="translate(0 39) scale(1 .83)"/>
+    </g>
+  </svg>
+  <svg id="Display" x="520" y="516" width="112" height="116" viewBox="0 0 64 64">
+    <g class="ink"><rect x="5" y="3" width="54" height="55" rx="6" fill="url(#brass)"/>
+      <rect x="11" y="10" width="42" height="40" rx="2" fill="#354555"/>
+      <path class="line" d="M22 18h20v6Q41 34 35 35v4h5v5H24v-5h5v-4q-7-2-7-12Z" fill="url(#brass)"/>
+      <path class="glint" d="M26 22h7"/><rect x="3" y="49" width="58" height="11" rx="3" fill="url(#iron)"/>
+    </g>
+  </svg>
+</svg>
