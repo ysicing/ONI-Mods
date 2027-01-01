@@ -8,6 +8,7 @@ using ProcGen;
 using ProcGenGame;
 using WorldSpec = ProcGen.World;
 using ObjectCloner;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -90,8 +91,8 @@ namespace OniStart
             foreach (var key in planet.Traits)
             {
                 var trait = SettingsCache.GetCachedWorldTrait(key, false);
-                Settings.Check(trait != null && Allowed(world, trait), "特质不适用于该星球 " + key);
-                Settings.Check(!chosen.Any(other => Conflicts(trait, other)), "存在互斥的星球特质 " + key);
+                Settings.Check(trait != null && Allowed(world, trait), T("WrongTrait", key));
+                Settings.Check(!chosen.Any(other => Conflicts(trait, other)), T("Incompatible", key));
                 chosen.Add(trait);
             }
             return chosen;
@@ -100,22 +101,22 @@ namespace OniStart
         internal static void CheckCatalog(StarMap map)
         {
             var catalog = SettingsCache.clusterLayouts.clusterCache;
-            Settings.Check(catalog.ContainsKey(map.Template), "当前 DLC 没有这个星群模板");
+            Settings.Check(catalog.ContainsKey(map.Template), T("NoTemplate"));
             var start = map.Worlds[0];
-            Settings.Check(catalog.Values.Any(c => c.worldPlacements.Count > 0 && c.GetStartWorld() == start.Id), "起始星必须支持打印舱");
-            Settings.Check(start.Pinned ? start.Distance == 0 : start.Min == 0 && start.Max == 0, "起始星应位于中心");
+            Settings.Check(catalog.Values.Any(c => c.worldPlacements.Count > 0 && c.GetStartWorld() == start.Id), T("NoPod"));
+            Settings.Check(start.Pinned ? start.Distance == 0 : start.Min == 0 && start.Max == 0, T("NotCentered"));
             var meteors = new HashSet<string>(Meteors());
             var resources = new HashSet<string>(Resources());
             foreach (var w in map.Worlds)
             {
                 WorldSpec original;
-                Settings.Check(SettingsCache.worlds.worldCache.TryGetValue(w.Id, out original), "找不到星球 " + w.Id);
-                if (w != start) Settings.Check(w.Pinned ? w.Distance > 0 : w.Min > 0, "其他星球不能占用中心");
-                if (w.SetMeteors) Settings.Check(w.Meteors.All(meteors.Contains), "所选陨石季不可用");
+                Settings.Check(SettingsCache.worlds.worldCache.TryGetValue(w.Id, out original), T("UnknownWorld", w.Id));
+                if (w != start) Settings.Check(w.Pinned ? w.Distance > 0 : w.Min > 0, T("CenterTaken"));
+                if (w.SetMeteors) Settings.Check(w.Meteors.All(meteors.Contains), T("InvalidMeteors"));
                 if (w.SetTraits) ResolveTraits(w, original);
             }
             foreach (var g in map.Resources)
-                Settings.Check(g.Ids.All(resources.Contains) && (g.Duplicates || g.Count <= g.Ids.Count), "资源点不可用，或数量超过类型数，请允许重复");
+                Settings.Check(g.Ids.All(resources.Contains) && (g.Duplicates || g.Count <= g.Ids.Count), T("UnavailableResources"));
         }
 
         internal static WorldPlacement Placement(Planet w, int index)
@@ -162,7 +163,7 @@ namespace OniStart
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning("[OniStart] 保留原始星群 " + e.Message);
+                UnityEngine.Debug.LogWarning("[OniStart] Keeping original cluster. " + e.Message);
             }
         }
 
@@ -198,7 +199,7 @@ namespace OniStart
                 AccessTools.PropertySetter(typeof(SpaceMapPOIPlacement), "pois").Invoke(group, new object[] { new List<string>(g.Ids) });
                 copy.poiPlacements.Add(group);
             }
-            UnityEngine.Debug.Log("[OniStart] 生成 " + map.Template + " 星球 " + map.Worlds.Count + " 资源组 " + map.Resources.Count);
+            UnityEngine.Debug.Log("[OniStart] Generating " + map.Template + " worlds=" + map.Worlds.Count + " resourceGroups=" + map.Resources.Count);
         }
     }
 

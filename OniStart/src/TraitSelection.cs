@@ -87,7 +87,7 @@ namespace OniStart
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning("[OniStart] 保留原版预览 " + e.Message);
+                UnityEngine.Debug.LogWarning("[OniStart] Keeping original preview. " + e.Message);
             }
         }
 
@@ -116,7 +116,7 @@ namespace OniStart
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning("[OniStart] 保留原版特质 " + e.Message);
+                UnityEngine.Debug.LogWarning("[OniStart] Keeping original traits. " + e.Message);
             }
         }
     }

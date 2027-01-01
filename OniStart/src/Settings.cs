@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using HarmonyLib;
 using Newtonsoft.Json;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -11,17 +12,18 @@ namespace OniStart
     {
         public override void OnLoad(Harmony harmony)
         {
+            I18n.Init(mod);
             var root = Directory.GetParent(mod.ContentPath).Parent.FullName;
             Settings.Load(Path.Combine(root, "config", "ysicing.OniStart", "settings.json"));
             base.OnLoad(harmony);
-            UnityEngine.Debug.Log("[OniStart] Loaded 0.3.0");
+            UnityEngine.Debug.Log("[OniStart] Loaded 0.4.0 (" + Language + ")");
         }
     }
 
     internal sealed class Settings
     {
         internal static Settings Active = new Settings();
-        internal static string Error;
+        internal static bool LoadFailed;
         private static string file;
         public StarMap Map;
         // 默认队员仅用于新配置。Json.NET 否则会向已有列表追加。
@@ -47,7 +49,7 @@ namespace OniStart
             }
             catch (Exception e)
             {
-                Error = "配置无效，已使用默认值。保存时将备份原文件。";
+                LoadFailed = true;
                 UnityEngine.Debug.LogWarning("[OniStart] " + e.Message);
             }
         }
@@ -61,24 +63,24 @@ namespace OniStart
             if (File.Exists(file)) File.Replace(temporary, file, file + ".bak");
             else File.Move(temporary, file);
             Active = this;
-            Error = null;
+            LoadFailed = false;
         }
 
         internal void Validate()
         {
-            Check(Crew.Count >= 1 && Crew.Count <= 12, "开局人数应在 1 到 12 之间");
+            Check(Crew.Count >= 1 && Crew.Count <= 12, T("InvalidCrew"));
             Check(Pod.Candidates.Count <= 8 && Pod.Packages >= 0 && Pod.Packages <= 8 &&
-                (!Pod.Custom || Pod.Candidates.Count + Pod.Packages > 0), "至少保留一个候选人或补给包");
+                (!Pod.Custom || Pod.Candidates.Count + Pod.Packages > 0), T("NeedOffer"));
             Check(Pod.Cycles >= 0 && Pod.Cycles <= 100 && Pod.Cap >= 0 && Pod.Cap <= 500 &&
                 Pod.Points >= 0 && Pod.Points <= 50 && Pod.Experience >= 0 && Pod.Experience <= 20 &&
-                Pod.Quantity >= 1 && Pod.Quantity <= 100, "打印舱参数超出范围");
-            Check(Pod.Items.All(s => !string.IsNullOrWhiteSpace(s)), "补给包编号无效");
+                Pod.Quantity >= 1 && Pod.Quantity <= 100, T("InvalidPod"));
+            Check(Pod.Items.All(s => !string.IsNullOrWhiteSpace(s)), T("InvalidItem"));
             foreach (var pair in Presets)
-                Check(!string.IsNullOrWhiteSpace(pair.Key) && pair.Value.Count >= 1 && pair.Value.Count <= 12, "队伍预设无效");
+                Check(!string.IsNullOrWhiteSpace(pair.Key) && pair.Value.Count >= 1 && pair.Value.Count <= 12, T("InvalidPreset"));
             foreach (var member in Crew.Concat(Pod.Candidates).Concat(Presets.Values.SelectMany(v => v)))
             {
                 Check(member.Interests.Count <= 12 && member.Good.Count <= 8 && member.Bad.Count <= 8 &&
-                    member.Levels.Values.All(v => v >= 0 && v <= 100), "队员参数超出范围");
+                    member.Levels.Values.All(v => v >= 0 && v <= 100), T("InvalidMember"));
             }
             if (Map != null) Map.Validate();
         }
@@ -124,21 +126,21 @@ namespace OniStart
 
         internal void Validate()
         {
-            Settings.Check(!string.IsNullOrEmpty(Template) && Rings >= 2 && Rings <= 30, "请选择星群模板，星环数应在 2 到 30 之间");
-            Settings.Check(Worlds.Count >= 1 && Worlds.Count <= 24, "星球数应在 1 到 24 之间");
+            Settings.Check(!string.IsNullOrEmpty(Template) && Rings >= 2 && Rings <= 30, T("InvalidRings"));
+            Settings.Check(Worlds.Count >= 1 && Worlds.Count <= 24, T("InvalidWorldCount"));
             var pinned = new HashSet<string>();
             foreach (var w in Worlds)
             {
                 Settings.Check(!string.IsNullOrEmpty(w.Id) && w.Width >= 32 && w.Height >= 32 &&
-                    w.Width <= 1024 && w.Height <= 1024, "星球尺寸超出范围");
-                Settings.Check(w.Min >= 0 && w.Min <= w.Max && w.Max < Rings && w.Buffer >= 0 && w.Buffer <= Rings, "星球位置超出星环范围");
-                Settings.Check(w.Traits != null && w.Meteors != null, "星球特质或陨石设置无效");
+                    w.Width <= 1024 && w.Height <= 1024, T("InvalidSize"));
+                Settings.Check(w.Min >= 0 && w.Min <= w.Max && w.Max < Rings && w.Buffer >= 0 && w.Buffer <= Rings, T("InvalidPosition"));
+                Settings.Check(w.Traits != null && w.Meteors != null, T("InvalidWorldOptions"));
                 if (w.Pinned)
-                    Settings.Check(w.Distance < Rings && pinned.Add(w.Q + "," + w.R), "固定坐标重叠或超出星群");
+                    Settings.Check(w.Distance < Rings && pinned.Add(w.Q + "," + w.R), T("InvalidHex"));
             }
             foreach (var g in Resources)
                 Settings.Check(g.Ids.Count > 0 && g.Min > 0 && g.Min <= g.Max && g.Max < Rings &&
-                    g.Count >= 1 && g.Count <= 100, "资源点的类型、数量或位置无效");
+                    g.Count >= 1 && g.Count <= 100, T("InvalidSites"));
         }
     }
 

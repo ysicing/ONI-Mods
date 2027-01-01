@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using ProcGen;
 using UnityEngine;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -80,16 +81,16 @@ namespace OniStart
             string title;
             switch (current)
             {
-                case ManagerPage.Team: title = "编辑开局队员"; break;
-                case ManagerPage.StartTraits: title = "起始星特质"; break;
-                case ManagerPage.Printer: title = "打印与补给"; break;
-                case ManagerPage.Worlds: title = "星群布局"; break;
-                case ManagerPage.Presets: title = "队伍预设"; break;
-                case ManagerPage.Skills: title = "技能成长"; break;
-                default: title = "更多设置"; break;
+                case ManagerPage.Team: title = T("EditStarters"); break;
+                case ManagerPage.StartTraits: title = T("StartTraits"); break;
+                case ManagerPage.Printer: title = T("PodOptions"); break;
+                case ManagerPage.Worlds: title = T("ClusterLayout"); break;
+                case ManagerPage.Presets: title = T("Presets"); break;
+                case ManagerPage.Skills: title = T("Skills"); break;
+                default: title = T("More"); break;
             }
             GUILayout.BeginHorizontal();
-            bool back = Click("‹  返回", 116);
+            bool back = Click("‹  " + T("Back"), 116);
             GUILayout.Label(title, titleBar, GUILayout.Height(34));
             GUILayout.EndHorizontal();
             GUILayout.Space(12);
@@ -112,9 +113,9 @@ namespace OniStart
         {
             GUILayout.BeginVertical(GUILayout.Width(707));
             GUILayout.Space(14);
-            MoreLink(ManagerPage.Worlds, "星群布局", "增减星球，调整大小、位置、特质、陨石和太空资源点");
-            MoreLink(ManagerPage.Presets, "队伍预设", "保存一支队伍，或载入以前保存的队伍");
-            MoreLink(ManagerPage.Skills, "技能成长", "调整经验获取速度和新打印复制人的技能点");
+            MoreLink(ManagerPage.Worlds, T("ClusterLayout"), T("LayoutHint"));
+            MoreLink(ManagerPage.Presets, T("Presets"), T("PresetsHint"));
+            MoreLink(ManagerPage.Skills, T("Skills"), T("SkillsHint"));
             GUILayout.EndVertical();
         }
 
@@ -172,55 +173,61 @@ namespace OniStart
             return value;
         }
 
+        private static string IntervalText(int cycles)
+        {
+            if (cycles == 0) return T("Default");
+            return cycles == 1 ? T("Cycle", cycles) : T("Cycles", cycles);
+        }
+
         private void DrawHome()
         {
             var pod = draft.Pod;
-            GUILayout.Label("开局管理", titleBar, GUILayout.Height(46));
+            GUILayout.Label(T("StartManager"), titleBar, GUILayout.Height(46));
             GUILayout.Space(13);
-            GUILayout.Label("新游戏", groupTitle);
+            GUILayout.Label(T("NewGame"), groupTitle);
             Divider();
-            BeginRow(0, "开局人数");
-            int count = QuickCount(draft.Crew.Count, 1, 12, draft.Crew.Count + " 人");
+            BeginRow(0, T("CrewSize"));
+            int count = QuickCount(draft.Crew.Count, 1, 12, T("People", draft.Crew.Count));
             if (count != draft.Crew.Count)
             {
                 ResizeCrew(count);
                 canUndo = true;
             }
-            if (Click("编辑队员   ›", 151, false, quickButton)) Navigate(ManagerPage.Team);
+            if (Click(T("EditCrew") + "   ›", 151, false, quickButton)) Navigate(ManagerPage.Team);
             EndRow();
 
             var map = draft.Map;
             var start = map?.Worlds[0];
-            BeginRow(1, "起始星特质", map != null && Ready ? LayoutName(map.Template) : null);
-            string summary = "跟随地图";
+            BeginRow(1, T("StartTraits"), map != null && Ready ? LayoutName(map.Template) : null);
+            string summary = T("MapDefault");
             if (start?.SetTraits == true)
             {
-                if (start.Traits.Count == 0) summary = "无特质";
+                if (start.Traits.Count == 0) summary = T("NoTraits");
                 else if (start.Traits.Count <= 2 && Ready) summary = TraitNames(start);
-                else summary = "已选 " + start.Traits.Count + " 项";
+                else summary = T("Selected", start.Traits.Count);
             }
             GUILayout.Label(summary, centered, GUILayout.Width(204), GUILayout.Height(47));
             GUILayout.Space(16);
-            if (Click("选择特质   ›", 151, false, quickButton)) Navigate(ManagerPage.StartTraits);
+            if (Click(T("PickTraits") + "   ›", 151, false, quickButton)) Navigate(ManagerPage.StartTraits);
             EndRow();
 
             GUILayout.Space(16);
-            GUILayout.Label("打印舱", groupTitle);
+            GUILayout.Label(T("PrintingPod"), groupTitle);
             Divider();
-            BeginRow(2, "允许无限重抽", pod.Refresh ? "重抽不消耗打印机会" : "使用原来的「全部拒绝」");
-            if (Click(pod.Refresh ? "✓  已开启" : "已关闭", 204, pod.Refresh, pod.Refresh ? quickActive : quickButton))
+            BeginRow(2, T("Rerolls"), pod.Refresh ? T("RerollHint") : T("RejectHint"));
+            if (Click(pod.Refresh ? "✓  " + T("On") : T("Off"), 204, pod.Refresh, pod.Refresh ? quickActive : quickButton))
             {
                 pod.Refresh = !pod.Refresh;
                 canUndo = true;
             }
             GUILayout.Space(16);
-            if (Click("打印与补给   ›", 151, false, quickButton)) Navigate(ManagerPage.Printer);
+            if (Click(T("PodOptions") + "   ›", 151, false, quickButton)) Navigate(ManagerPage.Printer);
             EndRow();
 
-            BeginRow(3, "打印间隔");
-            int cycles = QuickCount(pod.Cycles, 0, 100, pod.Cycles == 0 ? "跟随游戏" : pod.Cycles + " 周期");
+            BeginRow(3, T("Interval"));
+            int cycles = QuickCount(pod.Cycles, 0, 100, IntervalText(pod.Cycles));
             GUI.enabled = pod.Cycles > 0;
-            if (Click("恢复默认", 151, false, quickButton)) cycles = 0;
+            if (Click(T("Reset"), 151, false, quickButton)) cycles = 0;
             GUI.enabled = true;
             if (cycles != pod.Cycles)
             {
@@ -231,14 +238,14 @@ namespace OniStart
 
             GUILayout.Space(14);
             GUILayout.BeginHorizontal();
-            if (Click("更多设置   ›", 189, false, quickButton)) Navigate(ManagerPage.More);
-            GUILayout.Label("星群布局、队伍预设、技能成长", small, GUILayout.Height(41));
+            if (Click(T("More") + "   ›", 189, false, quickButton)) Navigate(ManagerPage.More);
+            GUILayout.Label(T("MoreHint"), small, GUILayout.Height(41));
             GUILayout.EndHorizontal();
         }
 
         private static string TraitNames(Planet w)
         {
-            return string.Join("、", w.Traits.Select(id => Local(SettingsCache.GetCachedWorldTrait(id, false)?.name) ?? id));
+            return string.Join(T("ListSeparator"), w.Traits.Select(id => Local(SettingsCache.GetCachedWorldTrait(id, false)?.name) ?? id));
         }
 
         private void PreviewStart(string id)
@@ -255,12 +262,12 @@ namespace OniStart
         private void DrawStartTraits()
         {
             GUILayout.BeginVertical(GUILayout.Width(972));
-            if (!Ready) GUILayout.Label("请先进入「选择一个目的地」，再选择起始星特质。", small);
+            if (!Ready) GUILayout.Label(T("NeedDestination"), small);
             else if (picking || (draft.Map == null && quickMap == null))
             {
-                GUILayout.Label("要给哪个星群设置起始星特质？", headline);
-                GUILayout.Label(draft.Map == null ? "只想改这一次开局，可以在选星界面按 F6。" :
-                    "为其他星群指定特质并保存，将替换「" + LayoutName(draft.Map.Template) + "」的星群设置。", small);
+                GUILayout.Label(T("PickCluster"), headline);
+                GUILayout.Label(draft.Map == null ? T("OneGameHint") :
+                    T("ReplaceLayout", LayoutName(draft.Map.Template)), small);
                 DrawTemplateList(PreviewStart);
             }
             else
@@ -269,31 +276,31 @@ namespace OniStart
                 var w = map.Worlds[0];
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(LayoutName(map.Template) + "  /  " + WorldName(w.Id), headline, GUILayout.Width(397));
-                if (Click("换星群", 121)) { picking = true; ResetScroll(); }
+                if (Click(T("SwitchCluster"), 121)) { picking = true; ResetScroll(); }
                 ProcGen.World world;
                 if (!SettingsCache.worlds.worldCache.TryGetValue(w.Id, out world))
                 {
                     GUILayout.EndHorizontal();
-                    GUILayout.Label("这颗起始星暂时不可用，请更换星群。", small);
+                    GUILayout.Label(T("NoStart"), small);
                     GUILayout.EndVertical();
                     return;
                 }
-                if (Click("跟随地图", 141, !w.SetTraits)) { w.SetTraits = false; message = ""; }
-                if (Click("无特质", 126, w.SetTraits && w.Traits.Count == 0))
+                if (Click(T("MapDefault"), 141, !w.SetTraits)) { w.SetTraits = false; message = ""; }
+                if (Click(T("NoTraits"), 126, w.SetTraits && w.Traits.Count == 0))
                 {
                     w.SetTraits = true;
                     w.Traits.Clear();
                     message = "";
                 }
                 GUILayout.EndHorizontal();
-                GUILayout.Label(!w.SetTraits ? "跟随地图，点下方特质可多选" :
-                    w.Traits.Count == 0 ? "无特质" : TraitNames(w), small, GUILayout.Height(49));
+                GUILayout.Label(!w.SetTraits ? T("PickMultipleTraits") :
+                    w.Traits.Count == 0 ? T("NoTraits") : TraitNames(w), small, GUILayout.Height(49));
                 Search();
                 scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(309));
                 DrawTraitChoices(w, w.SetTraits ? w.Traits : new List<string>(), world, 310);
                 GUILayout.EndScrollView();
                 GUILayout.Label(traitDetail, small, GUILayout.Height(47));
-                GUILayout.Label("保存后，使用「" + LayoutName(map.Template) + "」的新游戏将沿用这组星球。只改本局请在选星时按 F6。", small);
+                GUILayout.Label(T("LayoutScope", LayoutName(map.Template)), small);
                 if (quickMap != null && w.SetTraits) draft.Map = quickMap;
                 else if (quickMap != null && draft.Map == quickMap) draft.Map = null;
             }

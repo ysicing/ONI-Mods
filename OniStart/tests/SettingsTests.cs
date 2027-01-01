@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json;
 using ProcGen;
 
 namespace OniStart
@@ -18,6 +20,56 @@ namespace OniStart
             try { s.Validate(); }
             catch (InvalidDataException) { return; }
             throw new Exception("应拒绝无效配置");
+        }
+
+        private static HashSet<string> Slots(string text)
+        {
+            return new HashSet<string>(Regex.Matches(text, @"\{\d+\}").Cast<Match>().Select(m => m.Value));
+        }
+
+        private static void CheckLanguages()
+        {
+            var english = I18n.Read("en");
+            foreach (var code in new[] { "en", "zh", "zh-Hant", "ko", "ru" })
+            {
+                var catalog = I18n.Read(code);
+                Require(english.Keys.ToHashSet().SetEquals(catalog.Keys), code + " 翻译键不一致");
+                I18n.Select(code);
+                foreach (var pair in catalog)
+                {
+                    string tag = code + " " + pair.Key;
+                    Require(!string.IsNullOrWhiteSpace(pair.Value) && I18n.T(pair.Key) == pair.Value, tag);
+                    Require(Slots(pair.Value).SetEquals(Slots(english[pair.Key])), tag + " 占位符不一致");
+                    string.Format(pair.Value, 1, 2, 3, 4);
+                }
+                var invalid = new Settings();
+                invalid.Crew.Clear();
+                try { invalid.Validate(); throw new Exception("应拒绝空队伍"); }
+                catch (InvalidDataException e) { Require(e.Message == catalog["InvalidCrew"], code + " 校验提示"); }
+            }
+
+            foreach (var code in new[] { "zh", "zh_klei", "zh-CN", "ZH_hans" })
+            {
+                I18n.Select(code);
+                Require(I18n.Language == "zh", code);
+            }
+            foreach (var code in new[] { "zh-TW", "zh_HK", "zh-Hant-TW", "zh_MO" })
+            {
+                I18n.Select(code);
+                Require(I18n.Language == "zh-Hant", code);
+            }
+            I18n.Select("zh", new[] { "msgid \"\"", "\"Language: zh_TW\\n\"" });
+            Require(I18n.T("SaveSettings") == "儲存設定", "游戏合并语言代码后仍需区分繁体");
+            I18n.Select("ko_klei");
+            Require(I18n.Language == "ko", "韩文");
+            I18n.Select("ru_klei");
+            Require(I18n.Language == "ru", "俄文");
+            foreach (var code in new[] { "en", "", null, "fr-FR" })
+            {
+                I18n.Select(code);
+                Require(I18n.T("SaveSettings") == "Save settings", "默认使用英文");
+            }
+            Console.WriteLine("OniStart 五种语言通过，每种 " + english.Count + " 条");
         }
 
         private static void CheckTraitSelection()
@@ -62,6 +114,7 @@ namespace OniStart
 
         public static void Main(string[] args)
         {
+            CheckLanguages();
             CheckTraitSelection();
             var file = System.IO.Path.Combine(args[0], "settings.json");
             Settings.Load(file);
@@ -85,6 +138,10 @@ namespace OniStart
             Require(s.Presets["新星"][0].Levels["Digging"] == 12 && s.Presets["新星"][0].Name == "开拓者" &&
                 s.Crew[0].Name == "编辑中" && s.Pod.Cap == 15, "配置回读或独立预设异常");
             Require(s.Map.Worlds.Last().Distance == 3, "坐标距离错误");
+            string before = JsonConvert.SerializeObject(s);
+            I18n.Select("zh-TW");
+            Require(I18n.T("Loaded", "新星 {0}") == "已載入 新星 {0}", "名称应原样保留");
+            Require(before == JsonConvert.SerializeObject(s), "翻译不得更改队员、预设或星群配置");
             s.Map.Worlds.Last().Q = s.Map.Worlds.Last().R = 0;
             Reject(s);
             s.Map.Worlds.Last().Q = 12;

@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -130,7 +131,7 @@ namespace OniStart
             removedCrew.Clear();
             draft = Settings.Copy(Settings.Active);
             Navigate(ManagerPage.Home);
-            message = Settings.Error;
+            message = Settings.LoadFailed ? T("InvalidSettings") : "";
             presetName = "";
             blocker.SetActive(true);
         }
@@ -173,11 +174,11 @@ namespace OniStart
                     RejectLabel.Update((KButton)AccessTools.Field(typeof(ImmigrantScreen), "rejectButton").GetValue(screen));
                     screen.DebugShuffleOptionsInstant();
                 }
-                UnityEngine.Debug.Log("[OniStart] 已保存配置");
+                UnityEngine.Debug.Log("[OniStart] Settings saved");
             }
             catch (Exception e)
             {
-                message = e.Message;
+                message = e is System.IO.InvalidDataException ? e.Message : T("SaveError");
                 UnityEngine.Debug.LogWarning("[OniStart] " + e);
             }
         }
@@ -210,9 +211,15 @@ namespace OniStart
         {
             skin = Instantiate(GUI.skin);
             var names = Font.GetOSInstalledFontNames();
-            var preferred = new[] { "Arial Unicode MS", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC", "PingFang SC", "WenQuanYi Micro Hei" };
-            var font = preferred.FirstOrDefault(names.Contains);
-            if (font != null) skin.font = Font.CreateDynamicFontFromOSFont(font, 17);
+            var preferred = new List<string>();
+            if (Language == "ko")
+                preferred.AddRange(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR" });
+            // macOS 也会列出没有 Regular 字重的黑体，Unity 选中后整个面板会空白。
+            if (Language == "zh-Hant")
+                preferred.AddRange(new[] { "Microsoft JhengHei", "Noto Sans CJK TC" });
+            preferred.AddRange(new[] { "Arial Unicode MS", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Micro Hei" });
+            var fonts = preferred.Where(names.Contains).ToArray();
+            if (fonts.Length > 0) skin.font = Font.CreateDynamicFontFromOSFont(fonts, 17);
             else if (Application.platform == RuntimePlatform.OSXPlayer)
                 skin.font = new Font("/System/Library/Fonts/Supplemental/Arial Unicode.ttf");
             skin.label.fontSize = 16;
@@ -271,14 +278,14 @@ namespace OniStart
                 if (!Open)
                 {
                     var entry = Visible(Menu) && !Visible(Destination) && controller == null
-                        ? new Rect(35, height - 139, 186, 36) : new Rect(width - 181, 14, 165, 36);
-                    if (GUI.Button(entry, "开局管理   F7", active)) Begin();
+                        ? new Rect(35, height - 139, 186, 36) : new Rect(width - 207, 14, 191, 36);
+                    if (GUI.Button(entry, T("StartManager") + "   F7", active)) Begin();
                     if (currentCards != null && controller != null && currentCards.Count > PageSize)
                     {
                         int pages = (currentCards.Count + PageSize - 1) / PageSize;
-                        if (GUI.Button(new Rect(width - 388, 14, 60, 36), "上页", action)) ShowPage((page + pages - 1) % pages);
-                        GUI.Label(new Rect(width - 322, 14, 68, 36), (page + 1) + " / " + pages);
-                        if (GUI.Button(new Rect(width - 250, 14, 60, 36), "下页", action)) ShowPage((page + 1) % pages);
+                        if (GUI.Button(new Rect(width - 435, 14, 70, 36), T("Prev"), action)) ShowPage((page + pages - 1) % pages);
+                        GUI.Label(new Rect(width - 359, 14, 68, 36), (page + 1) + " / " + pages);
+                        if (GUI.Button(new Rect(width - 285, 14, 70, 36), T("Next"), action)) ShowPage((page + 1) % pages);
                     }
                     return;
                 }
@@ -315,16 +322,16 @@ namespace OniStart
                     GUILayout.Space(9);
                 }
                 GUILayout.BeginHorizontal();
-                string hint = choosingTraits ? "仅本次开局    Tab 切换星球    ↑ ↓ 选择    回车确认    Esc 取消" :
-                    home ? "" : "Esc 返回上一页，保留未保存的修改";
+                string hint = choosingTraits ? T("TraitKeys") :
+                    home ? "" : T("BackHint");
                 if (home && canUndo && string.IsNullOrEmpty(message))
                 {
-                    if (Click("撤销修改", 122)) Begin();
+                    if (Click(T("Undo"), 122)) Begin();
                 }
-                else GUILayout.Label(string.IsNullOrEmpty(message) ? hint : message, small, GUILayout.Width(panelWidth - 365), GUILayout.Height(45));
+                else GUILayout.Label(string.IsNullOrEmpty(message) ? hint : message, small, GUILayout.Width(panelWidth - 365), GUILayout.Height(50));
                 GUILayout.FlexibleSpace();
-                if (Click("取消", 120)) Close();
-                if (Click(choosingTraits ? "应用特质" : "保存设置", 160, false, primary)) Commit();
+                if (Click(T("Cancel"), 120)) Close();
+                if (Click(choosingTraits ? T("ApplyTraits") : T("SaveSettings"), 160, false, primary)) Commit();
                 if (Event.current.type == EventType.Repaint) buttonCount = buttonIndex;
                 GUILayout.EndHorizontal();
                 GUILayout.EndArea();
@@ -376,12 +383,12 @@ namespace OniStart
             return selected;
         }
 
-        private int Step(string title, int value, int min, int max, int step = 1, string unit = "", string zero = null)
+        private int Step(string title, int value, int min, int max, int step = 1, string display = null)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(title, GUILayout.Width(175));
             if (Click("−", 42)) value = Math.Max(min, value - step);
-            GUILayout.Label(value == 0 && zero != null ? zero : value + unit, GUILayout.Width(120));
+            GUILayout.Label(display ?? value.ToString(), GUILayout.Width(120));
             if (Click("+", 42)) value = Math.Min(max, value + step);
             GUILayout.EndHorizontal();
             return value;
@@ -401,9 +408,9 @@ namespace OniStart
         private void Search()
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("搜索", GUILayout.Width(60));
+            GUILayout.Label(T("Search"), GUILayout.Width(76));
             string next = GUILayout.TextField(query, 64);
-            if (Click("清空", 80)) next = "";
+            if (Click(T("Clear"), 80)) next = "";
             if (query != next) { query = next; scroll = Vector2.zero; }
             GUILayout.EndHorizontal();
         }
@@ -422,12 +429,12 @@ namespace OniStart
                 {
                     if (marked) selected.Remove(id);
                     else if (selected.Count < limit) selected.Add(id);
-                    else message = "最多选择 " + limit + " 项";
+                    else message = T("Limit", limit);
                 }
                 if (index % 2 == 0) GUILayout.EndHorizontal();
             }
             if (index % 2 != 0) GUILayout.EndHorizontal();
-            if (index == 0) GUILayout.Label("暂无可选项", small);
+            if (index == 0) GUILayout.Label(T("NoOptions"), small);
         }
     }
 }

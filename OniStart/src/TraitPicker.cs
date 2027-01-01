@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using ProcGen;
 using UnityEngine;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -27,9 +28,9 @@ namespace OniStart
             button.onClick += () => Panel.Instance?.BeginTraits();
             var label = button.GetComponentInChildren<LocText>();
             label.key = "";
-            label.SetText("选择星球特质   F6");
+            label.SetText(T("ChooseWorldTraits") + "   F6");
             var tip = button.GetComponent<ToolTip>();
-            if (tip != null) tip.SetSimpleTooltip("为本次开局选择星球特质");
+            if (tip != null) tip.SetSimpleTooltip(T("TraitTip"));
         }
     }
 
@@ -83,7 +84,7 @@ namespace OniStart
 
         private void ApplyTraits()
         {
-            Settings.Check(Visible(Destination) && Cluster?.beltPath == traitDraft.Template, "星群已更换，请重新选择");
+            Settings.Check(Visible(Destination) && Cluster?.beltPath == traitDraft.Template, T("ClusterChanged"));
             foreach (var w in traitDraft.Worlds)
                 if (w.SetTraits) Stars.ResolveTraits(w, SettingsCache.worlds.GetWorldData(w.Id));
             TraitSelection.Current = traitDraft;
@@ -115,10 +116,10 @@ namespace OniStart
             int start = Cluster.Layout.startWorldIndex;
             var planets = traitDraft.Worlds;
             GUILayout.BeginHorizontal();
-            GUILayout.Label("星球特质", headline, GUILayout.Width(255));
+            GUILayout.Label(T("WorldTraits"), headline, GUILayout.Width(255));
             GUILayout.Label(LayoutName(traitDraft.Template), headline);
             GUILayout.FlexibleSpace();
-            if (Click("全部还原", 132))
+            if (Click(T("ResetAll"), 132))
             {
                 foreach (var p in planets) p.SetTraits = false;
                 message = "";
@@ -132,7 +133,7 @@ namespace OniStart
             {
                 int index = row == 0 ? start : row <= start ? row - 1 : row;
                 var p = planets[index];
-                string badge = index == start ? "起始  " : row + "   ";
+                string badge = index == start ? T("Start") + "  " : row + "   ";
                 if (Click(badge + WorldName(p.Id) + (p.SetTraits ? "  ✓" : ""), 222, index == planet))
                     SelectPlanet(index);
             }
@@ -143,19 +144,19 @@ namespace OniStart
             var w = planets[planet];
             GUILayout.BeginHorizontal();
             GUILayout.Label(WorldName(w.Id), headline, GUILayout.Width(224));
-            if (Click("跟随种子", 144, !w.SetTraits))
+            if (Click(T("UseSeed"), 144, !w.SetTraits))
             {
                 w.SetTraits = false;
                 message = "";
             }
             bool manual = w.SetTraits && w.Traits.Count > 0;
-            if (Click(manual ? "手选 " + w.Traits.Count + " 项" : "固定当前", 136, manual) && !w.SetTraits)
+            if (Click(manual ? T("CustomCount", w.Traits.Count) : T("LockTraits"), 136, manual) && !w.SetTraits)
             {
                 w.Traits = new List<string>(rolledTraits[planet]);
                 w.SetTraits = true;
                 message = "";
             }
-            if (Click("无特质", 144, w.SetTraits && w.Traits.Count == 0))
+            if (Click(T("NoTraits"), 144, w.SetTraits && w.Traits.Count == 0))
             {
                 w.Traits.Clear();
                 w.SetTraits = true;
@@ -164,7 +165,7 @@ namespace OniStart
             GUILayout.EndHorizontal();
             var current = w.SetTraits ? w.Traits : rolledTraits[planet];
             var names = current.Select(id => Local(SettingsCache.GetCachedWorldTrait(id, false)?.name) ?? id);
-            GUILayout.Label(current.Count == 0 ? "无特质" : string.Join("  ·  ", names), small, GUILayout.Height(47));
+            GUILayout.Label(current.Count == 0 ? T("NoTraits") : string.Join("  ·  ", names), small, GUILayout.Height(47));
             Search();
             scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(334));
             DrawTraitChoices(w, current, SettingsCache.worlds.GetWorldData(w.Id));
@@ -190,7 +191,7 @@ namespace OniStart
                 string text = (selected ? "✓  " : conflict != null ? "×  " : "") + title;
                 if (Click(text, buttonWidth, selected))
                 {
-                    if (conflict != null) message = "「" + title + "」与「" + Local(conflict.name) + "」互斥，请先取消后者。";
+                    if (conflict != null) message = T("TraitConflict", title, Local(conflict.name));
                     else
                     {
                         message = "";
@@ -206,7 +207,7 @@ namespace OniStart
                 if (count % 3 == 0) GUILayout.EndHorizontal();
             }
             if (count % 3 != 0) GUILayout.EndHorizontal();
-            if (count == 0) GUILayout.Label("暂无可选特质", small);
+            if (count == 0) GUILayout.Label(T("NoAvailableTraits"), small);
         }
     }
 }

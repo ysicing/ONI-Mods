@@ -8,15 +8,19 @@ for name in Assembly-CSharp Assembly-CSharp-firstpass 0Harmony Newtonsoft.Json n
   UnityEngine.TextRenderingModule UnityEngine.UIModule UnityEngine.UI Unity.TextMeshPro; do
   references+=("-r:$managed/$name.dll")
 done
+resources=(-resource:src/menu.png,OniStart.menu.png)
+for catalog in translations/*.json; do
+  resources+=("-resource:$catalog,OniStart.${catalog##*/}")
+done
 mkdir -p build/OniStart
 mcs -langversion:7.2 -target:library -optimize+ -out:build/OniStart/OniStart.dll \
-  -resource:src/menu.png,OniStart.menu.png "${references[@]}" src/*.cs
+  "${resources[@]}" "${references[@]}" src/*.cs
 cp mod.yaml mod_info.yaml LICENSE build/OniStart/
 
 if [[ "${1:-}" == test ]]; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  mcs -langversion:7.2 -target:exe -out:"$tmp/SettingsTests.exe" "${references[@]}" src/*.cs tests/SettingsTests.cs
+  mcs -langversion:7.2 -target:exe -out:"$tmp/SettingsTests.exe" "${resources[@]}" "${references[@]}" src/*.cs tests/SettingsTests.cs
   # 仅链接所需程序集，避免 Unity 自带的 mscorlib 覆盖本机 Mono 运行时。
   for name in Newtonsoft.Json UnityEngine.CoreModule UnityEngine 0Harmony Assembly-CSharp Assembly-CSharp-firstpass; do
     ln -s "$managed/$name.dll" "$tmp/$name.dll"

@@ -1,6 +1,18 @@
 # OniStart · 开局管理
 
-《缺氧》眼冒金星（Spaced Out!）的中文本地模组。面向 U60-766861，使用游戏随附的 Harmony 2 和 Newtonsoft.Json。默认保留原版星群与三人开局，将打印舱「全部拒绝」改为「刷新名单」。
+**0.4.0** · 《缺氧》眼冒金星（Spaced Out!）· U60-766861
+
+OniStart 可以调整星群、开局队伍和打印舱。默认保留原版星群与三人开局，将打印舱「全部拒绝」改为「刷新名单」。
+
+[第一次使用](#第一次使用) · [界面语言](#界面语言) · [安装与升级](#安装与升级) · [从源码构建](#从源码构建)
+
+## 界面语言
+
+从 0.4.0 起，OniStart 自动跟随游戏语言，支持简体中文、繁體中文、English、한국어 和 Русский。其他语言使用英文。在游戏主菜单的「翻译」中更换语言，按提示重启即可，无需单独设置模组。
+
+切换语言后，星球、特质、物品和角色沿用游戏提供的名称。自定义姓名、队伍预设和星群设置保持原样。
+
+如果繁中语言包下仍显示简体中文，请检查语言包声明的语言代码。OniStart 会将 `zh-Hant`、`zh-TW`、`zh-HK` 和 `zh-MO` 识别为繁体中文。仅声明 `zh` 时显示简体中文。
 
 ## 第一次使用
 
@@ -38,9 +50,13 @@
 
 星群配置只对指定模板的**新开局**生效。保存星群更改会重载选星页并重置本次的 F6 选择。手选星球会替代随机星球混合，保留其他 DLC 添加的资源点和非采集类地点。极端尺寸、过密坐标、删除传送目标或关键星球可能导致世界生成失败、缺少资源或无法完成特定剧情。优先保证生成仍受原版可用格数限制。地图生成后修改星群不会重建当前地图。保存队伍或打印组合会重新生成对应界面的卡片，需保留的随机卡请先读取。
 
-## 安装
+## 安装与升级
 
-退出游戏，把安装包里的 OniStart 目录放到游戏用户数据目录的 mods/Local 下，然后在模组页启用并重启。macOS 的用户数据目录是 `~/Library/Application Support/unity.Klei.Oxygen Not Included/`。
+1. 退出游戏，将安装包或[构建产物](#从源码构建)中的 `OniStart` 文件夹复制到游戏用户数据目录的 `mods/Local/` 下。macOS 的用户数据目录是 `~/Library/Application Support/unity.Klei.Oxygen Not Included/`。
+2. 确认 `mods/Local/OniStart/` 直接包含 `OniStart.dll`、`mod.yaml` 和 `mod_info.yaml`。译文已嵌入 DLL，无需另装语言包。
+3. 在「模组」页启用 OniStart，按提示重启游戏。
+
+从 0.3.0 升级时，覆盖 `mods/Local/OniStart/` 即可。保留原有的 `mods/config/ysicing.OniStart/`，新版会继续读取其中的设置和队伍预设。
 
 不要同时启用 CGM、WGSM、DSS、DGSM、技能自定义-fix 或 PrintingPodRefresh。这些模组会改动相同的选星、选人或打印逻辑。OniStart 不会主动修改其他模组的启用状态。
 
@@ -48,13 +64,15 @@
 
 ## 从源码构建
 
-需要 Bash、Mono 的 mcs，以及本机合法安装的游戏。macOS Steam 默认路径可直接执行以下命令。
+需要 Bash、Mono 的 `mcs` 和本机安装的游戏。构建使用游戏随附的 Harmony 2 和 Newtonsoft.Json。使用 macOS Steam 默认安装路径时，在仓库根目录执行以下命令。
 
 ```bash
-./build.sh test
+./OniStart/build.sh test
 ```
 
-其他安装路径将 `ONI_MANAGED` 指向包含 Assembly-CSharp.dll 的 Managed 目录。运行 `./build.sh` 只编译，产物在 `build/OniStart/`。测试覆盖配置回读、队伍预设隔离、坐标冲突、空候选列表、开局特质隔离和互斥规则。
+其他安装路径请将 `ONI_MANAGED` 指向包含 `Assembly-CSharp.dll` 的 `Managed` 目录。运行 `./OniStart/build.sh` 只编译，产物在 `OniStart/build/OniStart/`。测试覆盖配置回读、队伍预设隔离、坐标冲突、空候选列表、开局特质隔离和互斥规则，以及语言识别、翻译键和占位符。
+
+界面译文位于 [translations/](translations/)。修改译文时请保留[英文表](translations/en.json)中的键和 `{0}` 等占位符，重新构建后生效。
 
 ## 许可
 

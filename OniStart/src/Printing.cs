@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -14,7 +15,7 @@ namespace OniStart
             var label = button.GetComponentInChildren<LocText>(true);
             if (label == null) return;
             if (original == null) original = label.text;
-            label.SetText(Settings.Active.Pod.Refresh ? "刷新名单" : original);
+            label.SetText(Settings.Active.Pod.Refresh ? T("Reroll") : original);
         }
 
         private static void Postfix(bool show, KButton ___rejectButton)

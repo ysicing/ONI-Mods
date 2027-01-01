@@ -1,3 +1,3 @@
-title: "OniStart · 开局管理"
-description: "按 F7 调整开局人数、起始星特质和打印舱。选星时按 F6 只修改本次开局的星球特质。"
+title: "OniStart"
+description: "F7 · Start Settings / 开局管理    F6 · World Traits / 星球特质"
 staticID: ysicing.OniStart

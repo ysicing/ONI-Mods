@@ -8,6 +8,7 @@ using Database;
 using HarmonyLib;
 using UnityEngine;
 using Stats = TUNING.DUPLICANTSTATS;
+using static OniStart.I18n;
 
 namespace OniStart
 {
@@ -50,12 +51,12 @@ namespace OniStart
             if (m.SetGood) chosen.AddRange(m.Good);
             if (m.SetBad) chosen.AddRange(m.Bad);
             var groups = Interests().Where(g => m.SetInterests && m.Interests.Contains(g.Id)).ToList();
-            if (m.SetInterests) Settings.Check(groups.Count == m.Interests.Count, "选择了无效的兴趣");
-            if (m.SetGood) Settings.Check(!m.Good.Except(Options(Stats.GOODTRAITS).Select(t => t.id)).Any(), "正面特质不可用");
-            if (m.SetBad) Settings.Check(!m.Bad.Except(Options(Stats.BADTRAITS).Select(t => t.id)).Any(), "负面特质不可用");
+            if (m.SetInterests) Settings.Check(groups.Count == m.Interests.Count, T("InvalidInterest"));
+            if (m.SetGood) Settings.Check(!m.Good.Except(Options(Stats.GOODTRAITS).Select(t => t.id)).Any(), T("InvalidGood"));
+            if (m.SetBad) Settings.Check(!m.Bad.Except(Options(Stats.BADTRAITS).Select(t => t.id)).Any(), T("InvalidBad"));
             foreach (var option in Stats.GOODTRAITS.Concat(Stats.BADTRAITS).Where(t => chosen.Contains(t.id)))
                 Settings.Check(!Conflicts(option, chosen.Where(id => id != option.id), groups),
-                    "特质与兴趣或其他特质冲突 " + Db.Get().traits.Get(option.id).GetName());
+                    T("MemberConflict", Db.Get().traits.Get(option.id).GetName()));
         }
 
         internal static MinionStartingStats Apply(MinionStartingStats stats, Member m)
@@ -150,7 +151,7 @@ namespace OniStart
             var code = instructions.ToList();
             int index = code.FindLastIndex(i => i.StoresField(people)) + 1;
             if (index == 0 || code[index].opcode != OpCodes.Ldc_I4_0)
-                throw new InvalidOperationException("OniStart 无法识别选人界面的建卡循环");
+                throw new InvalidOperationException("OniStart could not locate the character card creation loop");
             code.InsertRange(index, new[] {
                 new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[index]),
                 CodeInstruction.Call(typeof(Cards), nameof(Counts))
