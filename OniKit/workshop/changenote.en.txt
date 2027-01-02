@@ -1,9 +1,8 @@
-OniKit 0.7.0 · Algae Greenhouse, five gas purifiers and Dirt Tiles
+OniKit 0.8.0 · Custom door automation
 
-• Oxygen · The Algae Greenhouse grows Algae and releases Oxygen using Water and Carbon Dioxide. Supply Water by pipe, from a puddle or by bottle. Connect a drain for Polluted Water or let the greenhouse bottle it automatically.
-• Ventilation · Five purifiers convert Carbon Dioxide to Coal, Chlorine to Bleach Stone, Oxygen to Oxylite, Natural Gas to Fertilizer and Hydrogen to bottled Water. Each processes up to 250 g/s within 2 tiles without power. Power automatically boosts the rate to 1 kg/s and the range to 6 tiles, drawing 120 W while active.
-• Dirt Tiles · Build a natural tile with 100 kg of Dirt under Base or drag to place a whole area in Creative mode under Quick tasks.
-• Ice Maker · Eight new recipes appear as you discover their ingredients. Enable all recipes early in the mod options.
-• Auto-eject · Bottle Fillers and Canister Fillers can drop their contents at the selected capacity. This setting starts off, saves per building and supports Copy Settings.
+• Connect an Automation Wire to a Mechanized Airlock or Pneumatic Door. In Door Settings, choose Open, Auto or Lock separately for green and red signals. By default, green opens the door and red locks it.
+• Try Auto on green and Lock on red. When access is allowed, the door opens only for Duplicants with permission to pass.
+• Each door saves its own rules. The automation port shows the current settings. Removing the wire hides the controls and reconnecting it restores them.
+• Use Copy Settings to apply rules to multiple doors. Each wired door follows its own signal and keeps its rules when copying from a Manual Airlock.
 
-Requires Spaced Out! For local upgrades, back up your save and copy the entire OniKit folder to include the new building animations.
+Requires Spaced Out! and the Resource buildings module. If Configurable Automation-controlled Doors is enabled, it handles door automation.

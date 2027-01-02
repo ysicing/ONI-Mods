@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using PeterHan.PLib;
 using PeterHan.PLib.Core;
 using PeterHan.PLib.Options;
+using PeterHan.PLib.PatchManager;
 using PeterHan.PLib.UI;
 using UnityEngine;
 using static OniKit.I18n;
@@ -17,7 +18,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.7.0";
+        internal const string Version = "0.8.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -26,6 +27,8 @@ namespace OniKit
             Modules.Load(POptions.GetConfigFilePath(typeof(Modules)),
                 Path.Combine(KMod.Manager.GetDirectory(), "config", "ysicing.OniKit", "modules.json"));
             new POptions().RegisterOptions(this, typeof(Modules));
+            // Door 的静态字段会缓存复制人操作门的动画，需等动画资源加载后再给 Door 打补丁。
+            new PPatchManager(harmony).RegisterPatchClass(typeof(DoorSignals));
             base.OnLoad(harmony);
             Debug.Log("[OniKit] Loaded " + Version + " (" + Language + ")");
         }
