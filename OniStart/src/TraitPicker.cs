@@ -150,7 +150,7 @@ namespace OniStart
                 message = "";
             }
             bool manual = w.SetTraits && w.Traits.Count > 0;
-            if (Click(manual ? T("CustomCount", w.Traits.Count) : T("LockTraits"), 136, manual) && !w.SetTraits)
+            if (Click(manual ? T("CustomCount", w.Traits.Count) : T("LockTraits"), 136, manual) && !manual)
             {
                 w.Traits = new List<string>(rolledTraits[planet]);
                 w.SetTraits = true;

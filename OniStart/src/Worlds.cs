@@ -31,20 +31,27 @@ namespace OniStart
         internal static StarMap Import(string id, ClusterLayout layout)
         {
             var result = new StarMap { Template = id, Rings = layout.numRings };
+            var start = layout.worldPlacements[layout.startWorldIndex];
             for (int i = 0; i < layout.worldPlacements.Count; i++)
             {
                 var p = layout.worldPlacements[i];
                 var w = FromWorld(p.world);
                 w.Buffer = p.buffer;
-                w.Min = Math.Max(0, p.allowedRings.min);
-                w.Max = Math.Min(result.Rings - 1, p.allowedRings.max);
                 w.Inner = p.locationType == WorldPlacement.LocationType.InnerCluster;
                 if (i == layout.startWorldIndex)
                 {
                     w.Min = w.Max = 0;
                     result.Worlds.Insert(0, w);
                 }
-                else result.Worlds.Add(w);
+                else
+                {
+                    // 迷你星群可能把别的星球放在中心。起始星移到中心后，把腾出的星环留给它。
+                    var rings = p.allowedRings.min == 0 && start.allowedRings.min > 0
+                        ? start.allowedRings : p.allowedRings;
+                    w.Min = Math.Max(1, rings.min);
+                    w.Max = Math.Min(result.Rings - 1, rings.max);
+                    result.Worlds.Add(w);
+                }
             }
             if (layout.poiPlacements != null)
                 foreach (var g in layout.poiPlacements.Where(p => p.pois.All(IsResource)))

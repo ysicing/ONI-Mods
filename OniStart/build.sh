@@ -22,7 +22,7 @@ if [[ "${1:-}" == test ]]; then
   trap 'rm -rf "$tmp"' EXIT
   mcs -langversion:7.2 -target:exe -out:"$tmp/SettingsTests.exe" "${resources[@]}" "${references[@]}" src/*.cs tests/SettingsTests.cs
   # 仅链接所需程序集，避免 Unity 自带的 mscorlib 覆盖本机 Mono 运行时。
-  for name in Newtonsoft.Json UnityEngine.CoreModule UnityEngine 0Harmony Assembly-CSharp Assembly-CSharp-firstpass; do
+  for name in Newtonsoft.Json UnityEngine.SharedInternalsModule UnityEngine.CoreModule UnityEngine 0Harmony Assembly-CSharp Assembly-CSharp-firstpass; do
     ln -s "$managed/$name.dll" "$tmp/$name.dll"
   done
   mono "$tmp/SettingsTests.exe" "$tmp"

@@ -6,17 +6,21 @@ using HarmonyLib;
 using Newtonsoft.Json;
 using static OniStart.I18n;
 
+[assembly: System.Reflection.AssemblyVersion(OniStart.Mod.Version)]
+
 namespace OniStart
 {
     public sealed class Mod : KMod.UserMod2
     {
+        internal const string Version = "0.5.0";
+
         public override void OnLoad(Harmony harmony)
         {
             I18n.Init(mod);
             var root = Directory.GetParent(mod.ContentPath).Parent.FullName;
             Settings.Load(Path.Combine(root, "config", "ysicing.OniStart", "settings.json"));
             base.OnLoad(harmony);
-            UnityEngine.Debug.Log("[OniStart] Loaded 0.4.0 (" + Language + ")");
+            UnityEngine.Debug.Log("[OniStart] Loaded " + Version + " (" + Language + ")");
         }
     }
 
@@ -104,6 +108,21 @@ namespace OniStart
         public float Experience = 1;
         public int Quantity = 1;
         public List<string> Items = new List<string>();
+
+        internal bool AtCapacity(int population) => Cap > 0 && population >= Cap;
+
+        internal bool OffersChanged(Printer next, int population)
+        {
+            bool capped = AtCapacity(population);
+            if (Custom != next.Custom || capped != next.AtCapacity(population)) return true;
+            if ((!Custom || capped || Packages > 0) &&
+                (Quantity != next.Quantity || !Items.SequenceEqual(next.Items))) return true;
+            if (!Custom) return false;
+            // 触及人口上限时所有人选都换成补给包，只有总数影响本次名单。
+            if (capped) return Candidates.Count + Packages != next.Candidates.Count + next.Packages;
+            return Packages != next.Packages ||
+                JsonConvert.SerializeObject(Candidates) != JsonConvert.SerializeObject(next.Candidates);
+        }
     }
 
     internal sealed class Member

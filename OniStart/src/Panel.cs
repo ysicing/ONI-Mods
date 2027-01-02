@@ -44,7 +44,7 @@ namespace OniStart
         internal static Panel Instance;
         internal static ColonyDestinationSelectScreen Destination;
         internal MainMenu Menu;
-        internal bool Open { get { return draft != null || traitDraft != null; } }
+        internal bool Open { get { return draft != null || traitDraft != null || memberDraft != null; } }
 
         private Settings draft;
         private int focus = -1, buttonIndex, buttonCount;
@@ -53,11 +53,15 @@ namespace OniStart
         private Vector2 scroll, side;
         private CharacterSelectionController controller;
         private List<ITelepadDeliverableContainer> currentCards;
+        private RectTransform crewContent;
         private GameObject blocker;
         private GUISkin skin;
+        // 场景切换会卸载只由 GUIStyle 间接引用的贴图，面板需要持有这些背景。
+        private readonly List<Texture2D> backgrounds = new List<Texture2D>();
         private GUIStyle surface, primary, active, headline, small, action;
         private const int Width = 1020;
         private const int Height = 708;
+        private const int PodPageSize = 4;
         private static readonly Color Ink = new Color32(35, 35, 52, 255);
         private static readonly Color Button = new Color32(62, 64, 86, 255);
         private static readonly Color Hover = new Color32(84, 88, 115, 255);
@@ -93,6 +97,7 @@ namespace OniStart
             {
                 controller = visible;
                 currentCards = null;
+                crewContent = null;
                 page = 0;
             }
             if (controller != null)
@@ -101,23 +106,38 @@ namespace OniStart
                 if (cards != null && currentCards != cards)
                 {
                     currentCards = cards;
-                    ShowPage(0);
+                    if (controller is MinionSelectScreen) ArrangeStarters();
+                    else ShowPodPage(0);
                 }
+                if (crewContent != null) FitCrew();
             }
+            if (memberDraft != null && (!(controller is MinionSelectScreen) || editingCard == null ||
+                editingCard.Stats != editingStats || currentCards == null || !currentCards.Contains(editingCard))) Close();
             if (Open && !Visible(Destination) && (traitDraft != null || (!Visible(Menu) && controller == null))) Close();
         }
 
-        private int PageSize { get { return controller is MinionSelectScreen ? 3 : 4; } }
+        private void FitCrew()
+        {
+            // 窗口缩放时原版内容尺寸可能不变，按选人页的可用空间适配卡片和底部按钮。
+            var viewport = ((RectTransform)controller.transform).rect;
+            if (crewViewport != viewport.size) ArrangeStarters();
+            var content = crewContent.rect;
+            if (content.width <= 0 || content.height <= 0) return;
+            float scale = Mathf.Clamp01(Mathf.Min((viewport.width - 32f) / content.width,
+                (viewport.height - 64f) / content.height));
+            if (!Mathf.Approximately(crewContent.localScale.x, scale))
+                crewContent.localScale = Vector3.one * scale;
+        }
 
-        private void ShowPage(int index)
+        private void ShowPodPage(int index)
         {
             page = index;
-            if (currentCards == null || currentCards.Count <= PageSize) return;
+            if (currentCards == null || currentCards.Count <= PodPageSize) return;
             for (int i = 0; i < currentCards.Count; i++)
             {
-                // 卡片仍处于激活状态，原版的延迟生成和出发逻辑会遍历所有队员。
+                // 隐藏页仍需完成原版的延迟生成。
                 var obj = currentCards[i].GetGameObject();
-                bool shown = i / PageSize == page;
+                bool shown = i / PodPageSize == page;
                 var group = obj.GetComponent<CanvasGroup>() ?? obj.AddComponent<CanvasGroup>();
                 group.alpha = shown ? 1 : 0;
                 group.blocksRaycasts = group.interactable = shown;
@@ -129,6 +149,7 @@ namespace OniStart
         private void Begin()
         {
             removedCrew.Clear();
+            removedCandidates.Clear();
             draft = Settings.Copy(Settings.Active);
             Navigate(ManagerPage.Home);
             message = Settings.LoadFailed ? T("InvalidSettings") : "";
@@ -139,7 +160,11 @@ namespace OniStart
         private void Close()
         {
             removedCrew.Clear();
+            removedCandidates.Clear();
             draft = null;
+            memberDraft = null;
+            editingCard = null;
+            editingStats = null;
             quickMap = null;
             traitDraft = null;
             rolledTraits = null;
@@ -155,6 +180,7 @@ namespace OniStart
                     ApplyTraits();
                     return;
                 }
+                ApplyQuickMap();
                 draft.Validate();
                 foreach (var person in draft.Crew.Concat(draft.Pod.Candidates)) Crew.Check(person);
                 if (draft.Map != null && Ready) Stars.CheckCatalog(draft.Map);
@@ -168,11 +194,12 @@ namespace OniStart
                 }
                 if (controller is MinionSelectScreen && JsonConvert.SerializeObject(old.Crew) != JsonConvert.SerializeObject(Settings.Active.Crew))
                     Cards.RefreshStarters(Cards.Starters);
-                if (controller is ImmigrantScreen && JsonConvert.SerializeObject(old.Pod) != JsonConvert.SerializeObject(Settings.Active.Pod))
+                if (controller is ImmigrantScreen screen)
                 {
-                    var screen = (ImmigrantScreen)controller;
-                    RejectLabel.Update((KButton)AccessTools.Field(typeof(ImmigrantScreen), "rejectButton").GetValue(screen));
-                    screen.DebugShuffleOptionsInstant();
+                    if (old.Pod.Refresh != Settings.Active.Pod.Refresh)
+                        RejectLabel.Update((KButton)AccessTools.Field(typeof(ImmigrantScreen), "rejectButton").GetValue(screen));
+                    if (old.Pod.OffersChanged(Settings.Active.Pod, Components.LiveMinionIdentities.Count))
+                        screen.DebugShuffleOptionsInstant();
                 }
                 UnityEngine.Debug.Log("[OniStart] Settings saved");
             }
@@ -183,15 +210,16 @@ namespace OniStart
             }
         }
 
-        private static Texture2D Fill(Color color)
+        private Texture2D Fill(Color color)
         {
             var t = new Texture2D(1, 1);
             t.SetPixel(0, 0, color);
             t.Apply();
+            backgrounds.Add(t);
             return t;
         }
 
-        private static GUIStyle Style(GUIStyle original, Color color, int size)
+        private GUIStyle Style(GUIStyle original, Color color, int size)
         {
             var style = new GUIStyle(original)
             {
@@ -263,7 +291,7 @@ namespace OniStart
                 float width = Screen.width / scale;
                 float height = Screen.height / scale;
                 var e = Event.current;
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F6 && Visible(Destination) && draft == null)
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F6 && Visible(Destination) && draft == null && memberDraft == null)
                 {
                     if (traitDraft != null) Close(); else BeginTraits();
                     e.Use();
@@ -280,12 +308,12 @@ namespace OniStart
                     var entry = Visible(Menu) && !Visible(Destination) && controller == null
                         ? new Rect(35, height - 139, 186, 36) : new Rect(width - 207, 14, 191, 36);
                     if (GUI.Button(entry, T("StartManager") + "   F7", active)) Begin();
-                    if (currentCards != null && controller != null && currentCards.Count > PageSize)
+                    if (controller is ImmigrantScreen && currentCards != null && currentCards.Count > PodPageSize)
                     {
-                        int pages = (currentCards.Count + PageSize - 1) / PageSize;
-                        if (GUI.Button(new Rect(width - 435, 14, 70, 36), T("Prev"), action)) ShowPage((page + pages - 1) % pages);
+                        int pages = (currentCards.Count + PodPageSize - 1) / PodPageSize;
+                        if (GUI.Button(new Rect(width - 435, 14, 70, 36), T("Prev"), action)) ShowPodPage((page + pages - 1) % pages);
                         GUI.Label(new Rect(width - 359, 14, 68, 36), (page + 1) + " / " + pages);
-                        if (GUI.Button(new Rect(width - 285, 14, 70, 36), T("Next"), action)) ShowPage((page + 1) % pages);
+                        if (GUI.Button(new Rect(width - 285, 14, 70, 36), T("Next"), action)) ShowPodPage((page + 1) % pages);
                     }
                     return;
                 }
@@ -303,6 +331,11 @@ namespace OniStart
                     int direction = e.keyCode == KeyCode.UpArrow || (e.keyCode == KeyCode.Tab && e.shift) ? -1 : 1;
                     focus = (buttonCount + (focus < 0 && direction == -1 ? 0 : focus) + direction) % buttonCount;
                     e.Use();
+                    return;
+                }
+                if (memberDraft != null)
+                {
+                    DrawMemberTraits(width, height);
                     return;
                 }
                 bool choosingTraits = traitDraft != null;
@@ -415,9 +448,10 @@ namespace OniStart
             GUILayout.EndHorizontal();
         }
 
-        private void Choices(IEnumerable<string> ids, Func<string, string> name, List<string> selected, int limit = 1000)
+        private string Choices(IEnumerable<string> ids, Func<string, string> name, List<string> selected, int limit = 1000)
         {
             int index = 0;
+            string hovered = null;
             foreach (string id in ids)
             {
                 string title = Clean(name(id));
@@ -427,14 +461,31 @@ namespace OniStart
                 bool marked = selected.Contains(id);
                 if (Click((marked ? "✓  " : "") + title, 338, marked))
                 {
-                    if (marked) selected.Remove(id);
+                    if (memberDraft != null)
+                    {
+                        message = "";
+                        removeUntil = 0;
+                        // 左侧的可移除项也参与键盘导航，增减后焦点仍应停在当前特质。
+                        if (focus >= 0 && limit > 1 && (marked || selected.Count < limit))
+                            focus += marked ? -1 : 1;
+                    }
+                    if (limit == 1)
+                    {
+                        selected.Clear();
+                        selected.Add(id);
+                    }
+                    else if (marked) selected.Remove(id);
                     else if (selected.Count < limit) selected.Add(id);
                     else message = T("Limit", limit);
                 }
+                if (Event.current.type == EventType.Repaint && (focus == buttonIndex - 1 ||
+                    (focus < 0 && GUILayoutUtility.GetLastRect().Contains(Event.current.mousePosition))))
+                    hovered = id;
                 if (index % 2 == 0) GUILayout.EndHorizontal();
             }
             if (index % 2 != 0) GUILayout.EndHorizontal();
             if (index == 0) GUILayout.Label(T("NoOptions"), small);
+            return hovered;
         }
     }
 }

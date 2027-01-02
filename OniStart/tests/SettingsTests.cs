@@ -112,10 +112,36 @@ namespace OniStart
             Require(Stars.Conflicts(a, b), "单向互斥也要阻止");
         }
 
+        private static void CheckPrinter()
+        {
+            var pod = new Printer { Custom = true };
+            var edit = Settings.Copy(pod);
+            edit.Refresh = false;
+            edit.Points = 3;
+            edit.Experience = 2;
+            edit.Cycles = 4;
+            edit.Cap = 10;
+            Require(!pod.OffersChanged(edit, 3), "改重抽、成长、间隔或未达到的上限应保留当前卡片");
+            Require(pod.OffersChanged(edit, 10), "达到人口上限时切换为补给包");
+            edit.Candidates[0].Name = "新成员";
+            Require(pod.OffersChanged(edit, 3), "自定义人选变更应重新生成");
+            edit.Custom = pod.Custom = false;
+            Require(!pod.OffersChanged(edit, 3), "原版抽取忽略未启用的人选设置");
+            edit.Quantity = 2;
+            Require(pod.OffersChanged(edit, 3), "补给数量变更应重新生成");
+        }
+
         public static void Main(string[] args)
         {
             CheckLanguages();
             CheckTraitSelection();
+            CheckPrinter();
+            // 离线没有游戏数据库，跳过构造器中的随机抽卡，只测改名对现有卡片的影响。
+            var card = (MinionStartingStats)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(MinionStartingStats));
+            card.NameStringKey = "ADA";
+            var renamed = Crew.Apply(card, new Member { Name = "开拓者" });
+            Require(renamed.Name == "开拓者" && renamed.NameStringKey == "ADA", "自定义姓名不能清除预览所需的角色标识");
             var file = System.IO.Path.Combine(args[0], "settings.json");
             Settings.Load(file);
             var s = Settings.Copy(Settings.Active);

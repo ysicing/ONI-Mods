@@ -66,11 +66,8 @@ namespace OniStart
                 var p = Db.Get().Personalities.GetAll(true, false).FirstOrDefault(x => x.Id == m.Appearance);
                 if (p != null) stats = new MinionStartingStats(p, null, null, false);
             }
-            if (!string.IsNullOrWhiteSpace(m.Name))
-            {
-                stats.Name = m.Name;
-                stats.NameStringKey = "";
-            }
+            // 预览卡片通过 NameStringKey 找回角色外观，改名只能改显示名。
+            if (!string.IsNullOrWhiteSpace(m.Name)) stats.Name = m.Name;
             if (m.SetInterests)
             {
                 var groups = Interests().Where(g => m.Interests.Contains(g.Id)).ToList();
@@ -114,6 +111,8 @@ namespace OniStart
         private static readonly System.Reflection.FieldInfo list = AccessTools.Field(typeof(CharacterSelectionController), "containers");
         private static readonly System.Reflection.FieldInfo people = AccessTools.Field(typeof(CharacterSelectionController), "numberOfDuplicantOptions");
         private static readonly System.Reflection.FieldInfo packages = AccessTools.Field(typeof(CharacterSelectionController), "numberOfCarePackageOptions");
+        private static readonly System.Reflection.FieldInfo selectable = AccessTools.Field(typeof(CharacterSelectionController), "selectableCount");
+        private static readonly System.Reflection.FieldInfo prefab = AccessTools.Field(typeof(CharacterSelectionController), "containerPrefab");
         internal static MinionSelectScreen Starters;
 
         internal static List<ITelepadDeliverableContainer> Get(CharacterSelectionController screen)
@@ -127,8 +126,7 @@ namespace OniStart
             var pod = settings.Pod;
             if (screen.IsStarterMinion)
             {
-                people.SetValue(screen, settings.Crew.Count);
-                AccessTools.Field(typeof(CharacterSelectionController), "selectableCount").SetValue(screen, settings.Crew.Count);
+                SetStarterCount(screen, settings.Crew.Count);
             }
             else if (screen is ImmigrantScreen)
             {
@@ -137,12 +135,46 @@ namespace OniStart
                     people.SetValue(screen, pod.Candidates.Count);
                     packages.SetValue(screen, pod.Packages);
                 }
-                if (pod.Cap > 0 && Components.LiveMinionIdentities.Count >= pod.Cap)
+                if (pod.AtCapacity(Components.LiveMinionIdentities.Count))
                 {
                     packages.SetValue(screen, (int)people.GetValue(screen) + (int)packages.GetValue(screen));
                     people.SetValue(screen, 0);
                 }
             }
+        }
+
+        private static void SetStarterCount(CharacterSelectionController screen, int count)
+        {
+            people.SetValue(screen, count);
+            selectable.SetValue(screen, count);
+        }
+
+        // 选人页只增删当前卡槽，不重建其他卡片，也不写入 F7 的常用配置。
+        internal static void AddStarter(MinionSelectScreen screen)
+        {
+            var cards = Get(screen);
+            if (cards.Count >= 12) return;
+            var source = (CharacterContainer)prefab.GetValue(screen);
+            var parent = cards[0].GetGameObject().transform.parent.gameObject;
+            var card = Util.KInstantiateUI<CharacterContainer>(source.gameObject, parent, false);
+            CardPatch.StarterTemplates.Add(card, new Member());
+            card.SetController(screen);
+            card.SetReshufflingState(true);
+            card.DisableSelectButton();
+            cards.Add(card);
+            SetStarterCount(screen, cards.Count);
+        }
+
+        internal static void RemoveStarter(MinionSelectScreen screen, CharacterContainer card)
+        {
+            var cards = Get(screen);
+            if (cards.Count <= 1 || !cards.Remove(card)) return;
+            // 原版 OnCleanUp 只解除重抽和人数上限回调，整队重建时才会清空替换事件。
+            if (screen.OnReplacedEvent != null)
+                foreach (System.Action<ITelepadDeliverable> callback in screen.OnReplacedEvent.GetInvocationList())
+                    if (ReferenceEquals(callback.Target, card)) screen.OnReplacedEvent -= callback;
+            UnityEngine.Object.Destroy(card.gameObject);
+            SetStarterCount(screen, cards.Count);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -176,26 +208,33 @@ namespace OniStart
         private static bool Prefix(MinionSelectScreen __instance, ref IEnumerator __result)
         {
             Cards.Starters = __instance;
-            // 某些剧情预设固定访问前三张卡。少于三人时保留游戏的水下生存技能。
+            // 原版剧情预设固定访问前三张卡。小队只执行卡片本身的生成流程。
             if (Cards.Get(__instance).Count >= 3) return true;
-            __result = SmallTeam(__instance);
+            __result = Array.Empty<object>().GetEnumerator();
             return false;
         }
+    }
 
-        private static IEnumerator SmallTeam(MinionSelectScreen screen)
+    [HarmonyPatch(typeof(CharacterContainer), "GenerateCharacter")]
+    internal static class SwimmingPatch
+    {
+        private static readonly System.Action<CharacterContainer> ensure =
+            AccessTools.MethodDelegate<System.Action<CharacterContainer>>(
+                AccessTools.Method(typeof(MinionSelectScreen), "EnsureSwimmingSkill"));
+
+        private static void Postfix(CharacterContainer __instance, bool is_starter)
         {
-            yield return new WaitForEndOfFrame();
-            yield return null;
-            var layout = CustomGameSettings.Instance.GetCurrentClusterLayout();
-            if ((bool)AccessTools.Method(typeof(MinionSelectScreen), "IsAquaticStartWorld").Invoke(null, new object[] { layout }))
-                foreach (var card in Cards.Get(screen).OfType<CharacterContainer>())
-                    AccessTools.Method(typeof(MinionSelectScreen), "EnsureSwimmingSkill").Invoke(null, new object[] { card });
+            // 初次生成、调整人数和重抽都会生成新卡。原版检查会跳过仿生人和已有技能的队员。
+            if (is_starter && ClusterManager.Instance?.GetStartWorld()?.worldTags?.Contains(new Tag("Aquatic")) == true)
+                ensure(__instance);
         }
     }
 
     [HarmonyPatch(typeof(CharacterContainer), "SetAnimator")]
     internal static class CardPatch
     {
+        // 移走中间的卡片后，保留其余队员原本的重抽配置。
+        internal static readonly ConditionalWeakTable<CharacterContainer, Member> StarterTemplates = new ConditionalWeakTable<CharacterContainer, Member>();
         // 卡片开关会重复设置动画。同一份数据仅在首次生成时应用，避免覆盖手动改名。
         private static readonly ConditionalWeakTable<MinionStartingStats, CardState> applied = new ConditionalWeakTable<MinionStartingStats, CardState>();
         internal sealed class CardState { internal bool FromPrinter; }
@@ -213,10 +252,14 @@ namespace OniStart
             var settings = Settings.Active;
             bool starter = ___controller.IsStarterMinion;
             if (!starter && !(___controller is ImmigrantScreen)) return;
-            var members = starter ? settings.Crew : settings.Pod.Candidates;
             int index = Cards.Get(___controller).IndexOf(__instance);
-            if ((starter || settings.Pod.Custom) && index >= 0 && index < members.Count)
-                ___stats = Crew.Apply(___stats, members[index]);
+            if (starter && index >= 0)
+            {
+                var template = StarterTemplates.GetValue(__instance, card => settings.Crew.ElementAtOrDefault(index) ?? new Member());
+                ___stats = Crew.Apply(___stats, template);
+            }
+            else if (settings.Pod.Custom && index >= 0 && index < settings.Pod.Candidates.Count)
+                ___stats = Crew.Apply(___stats, settings.Pod.Candidates[index]);
             applied.Add(___stats, new CardState { FromPrinter = !starter });
         }
     }

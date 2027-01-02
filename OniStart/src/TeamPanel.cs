@@ -11,17 +11,20 @@ namespace OniStart
     {
         // 在保存前把人数调回去，仍然保留刚刚编辑过的队员。
         private readonly Stack<Member> removedCrew = new Stack<Member>();
+        private readonly Stack<Member> removedCandidates = new Stack<Member>();
 
-        private void ResizeCrew(int count)
+        private void ResizeCrew(int count, bool printer = false)
         {
-            var team = draft.Crew;
-            if (count < team.Count && team.Count > 1)
+            var team = printer ? draft.Pod.Candidates : draft.Crew;
+            var removed = printer ? removedCandidates : removedCrew;
+            int minimum = printer && draft.Pod.Packages > 0 ? 0 : 1;
+            if (count < team.Count && team.Count > minimum)
             {
-                removedCrew.Push(team.Last());
+                removed.Push(team.Last());
                 team.RemoveAt(team.Count - 1);
             }
-            else if (count > team.Count && team.Count < 12)
-                team.Add(removedCrew.Count == 0 ? new Member() : removedCrew.Pop());
+            else if (count > team.Count && team.Count < (printer ? 8 : 12))
+                team.Add(removed.Count == 0 ? new Member() : removed.Pop());
         }
 
         private void DrawTeam(bool printer)
@@ -30,16 +33,8 @@ namespace OniStart
             GUILayout.BeginVertical(GUILayout.Width(231));
             GUILayout.BeginHorizontal();
             GUILayout.Label((printer ? T("Candidates") : T("CrewSize")) + "  " + team.Count);
-            if (Click("−", 42))
-            {
-                if (!printer) ResizeCrew(team.Count - 1);
-                else if (team.Count > 1 || (team.Count == 1 && draft.Pod.Packages > 0)) team.RemoveAt(team.Count - 1);
-            }
-            if (Click("+", 42))
-            {
-                if (!printer) ResizeCrew(team.Count + 1);
-                else if (team.Count < 8) team.Add(new Member());
-            }
+            if (Click("−", 42)) ResizeCrew(team.Count - 1, printer);
+            if (Click("+", 42)) ResizeCrew(team.Count + 1, printer);
             GUILayout.EndHorizontal();
             member = Mathf.Clamp(member, 0, Math.Max(0, team.Count - 1));
             side = GUILayout.BeginScrollView(side, GUILayout.Height(printer ? 348 : 397));
@@ -194,8 +189,7 @@ namespace OniStart
                 if (pod.Custom)
                 {
                     int count = Step(T("Candidates"), pod.Candidates.Count, pod.Packages == 0 ? 1 : 0, 8, 1, T("People", pod.Candidates.Count));
-                    if (count < pod.Candidates.Count) pod.Candidates.RemoveAt(count);
-                    if (count > pod.Candidates.Count) pod.Candidates.Add(new Member());
+                    ResizeCrew(count, true);
                     pod.Packages = Step(T("Packages"), pod.Packages, pod.Candidates.Count == 0 ? 1 : 0, 8, 1, T("Count", pod.Packages));
                 }
                 GUILayout.Space(16);

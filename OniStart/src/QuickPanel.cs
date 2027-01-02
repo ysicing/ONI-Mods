@@ -59,7 +59,7 @@ namespace OniStart
 
         internal void Back()
         {
-            if (traitDraft != null || managerPage == ManagerPage.Home)
+            if (traitDraft != null || memberDraft != null || managerPage == ManagerPage.Home)
             {
                 Close();
                 return;
@@ -70,6 +70,7 @@ namespace OniStart
                 focus = -1;
                 return;
             }
+            ApplyQuickMap();
             bool advanced = managerPage == ManagerPage.Worlds || managerPage == ManagerPage.Presets ||
                 managerPage == ManagerPage.Skills;
             Navigate(advanced ? ManagerPage.More : ManagerPage.Home);
@@ -250,13 +251,18 @@ namespace OniStart
 
         private void PreviewStart(string id)
         {
-            // 浏览模板不能启用星群覆盖。第一次实际选择特质时才把它放入草稿。
             if (draft.Map?.Template == id) quickMap = null;
             else quickMap = Stars.Import(id, SettingsCache.clusterLayouts.clusterCache[id]);
             picking = false;
             focus = -1;
             query = message = "";
             scroll = Vector2.zero;
+        }
+
+        private void ApplyQuickMap()
+        {
+            // 等返回或保存时再替换星群，试选后切回「跟随地图」应保留原有布局。
+            if (quickMap != null && quickMap.Worlds[0].SetTraits) draft.Map = quickMap;
         }
 
         private void DrawStartTraits()
@@ -301,8 +307,6 @@ namespace OniStart
                 GUILayout.EndScrollView();
                 GUILayout.Label(traitDetail, small, GUILayout.Height(47));
                 GUILayout.Label(T("LayoutScope", LayoutName(map.Template)), small);
-                if (quickMap != null && w.SetTraits) draft.Map = quickMap;
-                else if (quickMap != null && draft.Map == quickMap) draft.Map = null;
             }
             GUILayout.EndVertical();
         }
