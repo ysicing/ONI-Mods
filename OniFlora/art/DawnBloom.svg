@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="0" x2=".65" y2="1">
+      <stop stop-color="#d6fc91"/><stop offset=".42" stop-color="#5cdea4"/><stop offset="1" stop-color="#218394"/>
+    </linearGradient>
+    <linearGradient id="petal" x1=".3" y1="0" x2=".55" y2="1">
+      <stop stop-color="#fffdf2"/><stop offset=".33" stop-color="#b6faff"/><stop offset=".69" stop-color="#57ccff"/><stop offset="1" stop-color="#3277be"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".68" y1=".18" x2=".25" y2="1">
+      <stop stop-color="#c6cdfc"/><stop offset=".55" stop-color="#8d92d1"/><stop offset="1" stop-color="#4b5b9b"/>
+    </linearGradient>
+    <radialGradient id="heart" cx=".32" cy=".25" r=".76">
+      <stop stop-color="#fffbd4"/><stop offset=".52" stop-color="#ffe387"/><stop offset="1" stop-color="#ff8b54"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#98edff" stop-opacity=".93"/><stop offset="1" stop-color="#7ee5ff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="blade" stroke="#30213a" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0Q-13 2-22-4C-32-10-28-21-40-28Q-21-29-15-24L-16-19L-11-21Q-2-16 0 0Z" fill="url(#leaf)" stroke-width="3"/>
+      <path d="M-29-23Q-14-17-6-5M-15-14L-21-13" stroke="#23606e" stroke-width="2.5" fill="none"/>
+      <path d="M-33-25L-23-24" stroke="#fbffd6" stroke-width="2.6"/>
+    </g>
+    <g id="root" stroke="#322139" stroke-width="3" stroke-linejoin="round">
+      <path d="M14 91Q32 81 50 84L80 92Q51 96 14 91Z" fill="#302039" opacity=".24" stroke="none"/>
+      <path d="M49 87C38 80 31 75 21 81L27 84L20 89Q36 94 49 87ZM47 89Q55 76 75 79L70 85L77 87Q66 94 47 89Z" fill="url(#leaf)"/>
+      <path d="M32 91Q38 80 48 82Q58 82 63 91Z" fill="#7ed399"/>
+      <path d="M42 90L45 86M51 86L54 90" stroke="#2d7179" stroke-width="2"/>
+    </g>
+    <g id="stem" stroke="#30213a" stroke-linecap="round" fill="none">
+      <path d="M47 85C63 65 35 64 49 38" stroke-width="11"/>
+      <path d="M47 85C63 65 35 64 49 38" stroke="#50c6a1" stroke-width="5"/>
+      <path d="M48 68Q43 58 45 52" stroke="#c5fbac" stroke-width="2"/>
+    </g>
+    <g id="ray" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 4C-13-8-15-21-2-32Q6-31 11-21Q14-10 0 4Z" fill="url(#petal)" stroke="#30213a" stroke-width="3"/>
+      <path d="M0-4Q-4-10-3-18" fill="none" stroke="#478cd0" stroke-width="2.6"/>
+      <path d="M-7-21L-3-27" stroke="#fff" stroke-width="3"/>
+    </g>
+    <g id="sun">
+      <use xlink:href="#ray" transform="rotate(-95) scale(.85 .94)"/>
+      <use xlink:href="#ray" transform="rotate(94) scale(.94 .98)"/>
+      <use xlink:href="#ray" transform="rotate(148) scale(.82 .78)"/>
+      <use xlink:href="#ray" transform="rotate(-147) scale(.91 .8)"/>
+      <use xlink:href="#ray" transform="rotate(-50) scale(1.03 1.07)"/>
+      <use xlink:href="#ray" transform="rotate(46) scale(1.1 1.04)"/>
+      <use xlink:href="#ray" transform="rotate(-4) scale(.93 .99)"/>
+      <path d="M-11-5Q-8-13 2-11Q15-10 12 3Q9 14-3 11Q-15 8-11-5Z" fill="url(#heart)" stroke="#30213a" stroke-width="3.3"/>
+      <path d="M-5-6L-2-7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M3-3L1 2L6 3" stroke="#90414c" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+      <circle cx="-24" cy="1" r="2.2" fill="white"/><circle cx="20" cy="-12" r="2.7" fill="#fff"/>
+    </g>
+    <g id="bud" stroke="#30213a" stroke-linejoin="round" stroke-width="3">
+      <path d="M0 3Q-20-12-2-36Q16-32 13-15L5 0Z" fill="url(#heart)"/>
+      <path d="M0 5C-16 4-20-8-19-21L-21-29Q-4-28 4-8L8 0Z" fill="url(#fold)"/>
+      <path d="M-6 5Q-7-18 12-24L18-31C22-9 15 5-6 5Z" fill="url(#fold)"/>
+      <path d="M-15-21L-9-16M12-18L7-12" stroke="#e8e9ff" stroke-linecap="round"/>
+      <path d="M-1 9L-15-3L-4 0L-1-7L3 0L13-3Q8 7-1 9Z" fill="url(#leaf)"/>
+    </g>
+    <g id="seed" stroke="#30213a" stroke-linejoin="round" stroke-width="5">
+      <path d="M47 39Q34 26 11 25Q25 50 48 49Q22 55 18 78Q43 77 53 55Z" fill="url(#leaf)"/>
+      <path d="M42 40Q40 12 66 8Q72 31 49 47Z" fill="url(#petal)"/>
+      <path d="M44 37Q67 26 78 48Q89 66 82 81Q57 90 40 73Q24 57 44 37Z" fill="url(#heart)"/>
+      <path d="M48 41Q70 45 77 75M43 57L49 63" stroke="#aa5156" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <path d="M55 41L62 42" stroke="white" stroke-linecap="round"/>
+    </g>
+    <g id="day">
+      <use xlink:href="#stem"/><use xlink:href="#blade" x="48" y="83"/>
+      <use xlink:href="#blade" transform="translate(50 80) scale(-1 1) rotate(5)"/>
+      <use xlink:href="#sun" x="48" y="37"/><use xlink:href="#root"/>
+    </g>
+    <g id="night">
+      <use xlink:href="#stem"/>
+      <use xlink:href="#blade" transform="translate(47 84) rotate(32) scale(.83 .95)"/>
+      <use xlink:href="#blade" transform="translate(52 82) scale(-.85 .92) rotate(30)"/>
+      <use xlink:href="#bud" x="47" y="55"/><use xlink:href="#root"/>
+    </g>
+    <g id="wilt">
+      <path d="M47 85C68 68 61 29 38 37Q32 39 28 49" stroke="#342438" stroke-width="10" stroke-linecap="round" fill="none"/>
+      <path d="M47 85C68 68 61 29 38 37Q32 39 28 49" stroke="#8eaf82" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+      <use xlink:href="#blade" transform="translate(49 78) rotate(-48) scale(.86 .86)"/>
+      <use xlink:href="#blade" transform="translate(57 69) scale(-.86 .88) rotate(-58)"/>
+      <use xlink:href="#bud" transform="translate(30 46) rotate(-160) scale(.85)"/>
+      <use xlink:href="#root"/>
+    </g>
+  </defs>
+  <use xlink:href="#day"/>
+</svg>
