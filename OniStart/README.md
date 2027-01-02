@@ -89,4 +89,6 @@ OniStart 可以调整星群、开局队伍和打印舱。默认保留原版星�
 
 ## 许可
 
-Copyright 2027 ysicing. OniStart 原创源码使用 [Apache License 2.0](LICENSE)。游戏及其素材、游戏程序集和第三方模组仍归各自权利人所有，本项目不包含这些内容。非 Klei 官方项目。
+Copyright 2027 ysicing. OniStart 是 ysicing 独立开发的免费社区模组，非 Klei Entertainment 官方作品。原创源码使用 [Apache License 2.0](LICENSE)。
+
+[创意工坊素材](workshop/) 中的封面使用 AI 辅助创作，截图来自实际游戏。《缺氧》及截图中的游戏素材归 Klei Entertainment 所有。安装包不包含工坊素材、游戏程序集或第三方模组。

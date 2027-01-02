@@ -1,0 +1,8 @@
+OniKit 0.5.1 · First Workshop release
+
+• Collect elements and finish tasks under Utilities. Find 12 engineering capsules under Ventilation.
+• Set destinations for gases, liquids and solids, design 3×3 liquid locks and store liquids in layered orbs. Any liquid that cannot fit stays in the orb.
+• Build 20 resource buildings and 11 lighting and art pieces. Set restocking targets by mass or item count.
+• PLib is included. Toggle the five modules and individual capsule types in Mod Options from the main menu.
+
+Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.

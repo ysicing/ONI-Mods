@@ -1,0 +1,8 @@
+OniStart 0.8.0 · First Workshop release
+
+• Pick traits for each asteroid on the destination screen. Turn on Advanced editing to change the cluster layout.
+• Manage 1–12 starting Duplicants on one screen, edit traits and save or load crew presets.
+• New in Skill progression → Interest level. Keep the game defaults, choose a fixed value or set a random range within +1 to +100. Individual and preset overrides take priority.
+• Adjust the print interval and the number of candidates and Care Packages. Rerolling is enabled by default and keeps your print available.
+
+Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.

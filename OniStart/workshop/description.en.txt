@@ -1,0 +1,32 @@
+[h1]OniStart · Start Manager[/h1]
+Found a seed you like but wish your starting asteroid had geodes? Already picked three Duplicants and want to bring a researcher along? Make those changes right on the destination and crew screens without rerolling the rest of your crew.
+
+[b]Requires Spaced Out! to be enabled.[/b] No other mods required.
+
+[h2]Set up your next colony[/h2]
+[list]
+[*][b]World traits[/b] — Select World traits on the destination screen. Search, combine or lock traits for each asteroid. Change just one asteroid and let the seed decide the rest. These choices leave your saved template intact.
+[*][b]Starting crew[/b] — Start with the usual three Duplicants or use Add member to bring up to 12, all on one screen. Select Traits on a card to edit positive and negative traits or remove a Duplicant. Keep at least one crew member.
+[*][b]Crew presets[/b] — Name and save your current crew. On your next run, load the preset and select Apply crew.
+[/list]
+
+[h2]Starting attributes for interests[/h2]
+From the main menu, open [b]Mods → OniStart → Options → Skill progression → Interest level[/b]. Keep the game defaults, choose Fixed for a value like +10 or +20, or set a Random range between +1 and +100. Both endpoints count. This works with Advanced editing turned off.
+
+Each regular starting Duplicant and Printing Pod candidate rolls each relevant attribute independently. Interests that share an attribute use a single roll. Rerolling generates new values. Recruits keep the starting levels shown on their cards. Individual and preset overrides take priority. Bionic Duplicants and existing colonists are unaffected.
+
+[h2]Printing Pod and defaults[/h2]
+Reroll replaces Reject All by default. You can see a fresh set of offers without spending your print. Turn off Unlimited rerolls in Pod options to restore Reject All.
+
+In Pod options, set candidate and Care Package counts, preferred items, the print interval and the population limit. Enable Advanced editing to change the cluster layout on the destination screen and edit individual interests and starting attributes on the crew screen.
+
+[h2]Compatibility[/h2]
+[list]
+[*]Switching from a local copy? Back up your saves and keep mods/config/ysicing.OniStart/settings.json, which contains your settings and crew presets. Enable only one copy of OniStart.
+[*]Return to the main menu to change mod options. Cluster layouts only affect new games. Extreme world sizes or crowded layouts can prevent world generation.
+[*]Avoid running OniStart alongside CGM, WGSM, DSS, DGSM, 技能自定义-fix or PrintingPodRefresh. They change the same world, crew or Printing Pod systems.
+[/list]
+
+The interface follows the game language. Supported languages include English, 简体中文, 繁體中文, 한국어 and Русский.
+OniStart is a free community mod by ysicing, unaffiliated with Klei Entertainment. Oxygen Not Included and the game assets shown in the screenshots belong to Klei Entertainment. The cover was created with AI assistance.
+[url=https://github.com/ysicing/ONI-Mods/tree/main/OniStart]Source and guide[/url] · [url=https://github.com/ysicing/ONI-Mods/issues]Report an issue[/url] · [url=https://github.com/ysicing/ONI-Mods/blob/main/OniStart/LICENSE]Original code license (Apache-2.0)[/url]

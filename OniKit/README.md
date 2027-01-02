@@ -152,4 +152,6 @@ PLib 将全局选项保存在 `mods/config/OniKit/modules.json`。首次升级�
 
 ## 许可证
 
-本目录原创代码、文案和美术素材采用 [Apache-2.0](LICENSE)。随包附带的 PLib 使用 [MIT 许可证](PLib-LICENSE.txt)。安装包不包含游戏素材和游戏程序集。
+OniKit 是 ysicing 独立开发的免费社区模组，非 Klei Entertainment 官方作品。本目录原创代码、文案和美术素材采用 [Apache-2.0](LICENSE)。随包附带的 PLib 由 Peter Han 开发，代码使用 [MIT 许可证](PLib-LICENSE.txt)。
+
+[创意工坊素材](workshop/) 中的封面使用 AI 辅助创作，截图来自实际游戏。《缺氧》及截图中的游戏素材归 Klei Entertainment 所有。安装包不包含工坊素材或游戏程序集。

@@ -1,0 +1,29 @@
+[h1]OniKit · Colony Toolkit[/h1]
+Bottle just the chlorine in a room, set up a liquid lock at a work site or build a locker that restocks itself. Find tools in the regular build menu or search for them by name.
+
+[b]Requires Spaced Out! to be enabled.[/b] PLib is included. No other subscriptions are needed.
+
+All five modules are on by default. Want just element collection and capsules? Open [b]Mods → OniKit → Options[/b] in the main menu and turn off Quick tasks, Resource buildings and Lighting & art. You can also toggle each capsule individually. Changes take effect the next time you enter a colony.
+
+[h2]Start in the build menu[/h2]
+[list]
+[*][b]Collect elements[/b] — Open Utilities → Collect gas → Adjust → Elements and select only chlorine. Drag over a room, check the highlighted cells and mass, then confirm to bottle the gas. You can also collect liquids, create a vacuum, sweep items or set a delivery point.
+[*][b]Quick tasks[/b] — Under Utilities, choose Finish digs, Finish removal, Finish builds or Repair buildings, then drag over the work site. Quick mode completes blueprints with all materials delivered. Creative mode can supply missing solid materials.
+[*][b]Engineering capsules[/b] — Under Ventilation, pick one of 12 capsules, choose a drop point and preview the effect before deploying. Filter gases and liquids, place liquid locks, gather loose items or collect liquids in a suspended orb. Liquids form layers by density. Open Ventilation → Suspended orbs to release them by location. If space runs out, the remaining liquid stays in the orb.
+[*][b]Resource buildings[/b] — 20 buildings provide power, supply gases and liquids, replenish stock or dispose of waste. Try a Supply locker with steel and ice selected. It tops up each material independently as you take it out.
+[*][b]Lighting & art[/b] — 11 buildings with options for light color, nighttime brightness and wall patterns. Draw your own wallpaper on a 3×3 grid.
+[/list]
+
+Click OniKit in the top bar or press [b]F8[/b] to open the toolbox. If F8 is already bound, use [b]Shift+F8[/b].
+
+[h2]Before changing a save[/h2]
+[list]
+[*]Switching from a local copy? Back up your saves and settings, enable only one copy of OniKit and check that it has loaded before opening your colony.
+[*]Gas and liquid collection defaults to bottling. [b]Destruction is permanent.[/b] Save a separate copy of your colony before large operations.
+[*]Before disabling OniKit, back up your save. Release the suspended liquids, check that the orbs are empty, dismantle OniKit buildings and save to a new slot. Capsule buildings and liquid orbs from other mods do not convert automatically.
+[/list]
+
+The interface follows the game language. Supported languages include English, 简体中文, 繁體中文, 한국어 and Русский.
+OniKit is a free community mod by ysicing, unaffiliated with Klei Entertainment. Oxygen Not Included and the game assets shown in the screenshots belong to Klei Entertainment. The cover was created with AI assistance.
+Includes PLib by Peter Han, whose code is available under the [url=https://github.com/ysicing/ONI-Mods/blob/main/OniKit/PLib-LICENSE.txt]MIT License[/url].
+[url=https://github.com/ysicing/ONI-Mods/tree/main/OniKit]Source and building guide[/url] · [url=https://github.com/ysicing/ONI-Mods/issues]Report an issue[/url] · [url=https://github.com/ysicing/ONI-Mods/blob/main/OniKit/LICENSE]Original code license (Apache-2.0)[/url]
