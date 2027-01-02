@@ -12,6 +12,7 @@ namespace OniKit
         private Purpose purpose;
         private int targetLayer, listPage;
         private string query;
+        private HashSet<SimHashes> pendingFilter;
         private readonly List<KeyValuePair<Tag, string>> options = new List<KeyValuePair<Tag, string>>();
 
         private static string Name(SimHashes hash) => ElementLoader.FindElementByHash(hash).tag.ProperNameStripLink();
@@ -71,6 +72,7 @@ namespace OniKit
             parent = page;
             listPage = 0;
             query = "";
+            if (reason == Purpose.Filter) pendingFilter = new HashSet<SimHashes>(selection.Filter);
             options.Clear();
             foreach (var element in ElementLoader.elements)
                 if (Accept(element)) options.Add(new KeyValuePair<Tag, string>(element.tag, Name(element.id)));
@@ -92,7 +94,7 @@ namespace OniKit
             for (int i = 0; i < perPage && i + listPage * perPage < matches.Count; i++)
             {
                 var pair = matches[i + listPage * perPage];
-                bool selected = purpose == Purpose.Filter && selection.Filter.Contains(ElementLoader.elementTagTable[pair.Key].id);
+                bool selected = purpose == Purpose.Filter && pendingFilter.Contains(ElementLoader.elementTagTable[pair.Key].id);
                 if (!Press(Box(i % 3, 3, 110 + i / 3 * 46, 41), pair.Value, selected)) continue;
                 if (purpose == Purpose.Product)
                 {
@@ -103,7 +105,7 @@ namespace OniKit
                     var id = ElementLoader.elementTagTable[pair.Key].id;
                     if (purpose == Purpose.Filter)
                     {
-                        if (!selection.Filter.Add(id)) selection.Filter.Remove(id);
+                        if (!pendingFilter.Add(id)) pendingFilter.Remove(id);
                         return;
                     }
                     if (purpose == Purpose.Material) selection.Material = id;
@@ -112,13 +114,23 @@ namespace OniKit
                 SetPage(parent);
                 return;
             }
-            int pages = Math.Max(1, (matches.Count + perPage - 1) / perPage);
-            if (Press(new Rect(20, 346, 90, 38), "‹")) listPage = (listPage + pages - 1) % pages;
-            GUI.Label(new Rect(112, 346, 408, 38), (listPage + 1) + " / " + pages, button);
-            if (Press(new Rect(522, 346, 90, 38), "›")) listPage = (listPage + 1) % pages;
+            int pages = (matches.Count + perPage - 1) / perPage;
+            if (pages == 0) GUI.Label(new Rect(20, 198, Width - 40, 44), T("NoMatches"), button);
+            if (pages > 1)
+            {
+                if (Press(new Rect(20, 346, 90, 38), "‹")) listPage = (listPage + pages - 1) % pages;
+                GUI.Label(new Rect(112, 346, 408, 38), (listPage + 1) + " / " + pages, button);
+                if (Press(new Rect(522, 346, 90, 38), "›")) listPage = (listPage + 1) % pages;
+            }
             if (purpose != Purpose.Filter) return;
-            if (Press(new Rect(201, 400, 168, 42), T("All"))) selection.Filter.Clear();
-            if (Press(new Rect(383, 400, 229, 42), T("Apply") + "  " + (selection.Filter.Count == 0 ? T("All") : selection.Filter.Count.ToString()), false, true)) Back();
+            if (Press(new Rect(201, 400, 168, 42), T("All"))) pendingFilter.Clear();
+            string count = pendingFilter.Count == 0 ? T("All") : pendingFilter.Count.ToString();
+            if (Press(new Rect(383, 400, 229, 42), T("Apply") + "  " + count, false, true))
+            {
+                selection.Filter.Clear();
+                selection.Filter.UnionWith(pendingFilter);
+                Back();
+            }
         }
     }
 }

@@ -23,7 +23,7 @@ namespace OniKit
         internal static void Localize()
         {
             foreach (string key in new[] { "Adjust", "Temp", "Watts", "Flow", "Payload", "Lux", "Radius", "NightLevel",
-                "Capture", "Work", "Art", "ModulesHint", "NoResearch", "Basic", "Advanced" })
+                "Capture", "Work", "Capsules", "Art", "ModulesHint", "NoResearch", "Basic", "Advanced" })
                 Strings.Add(Key(key), T(key));
         }
     }
@@ -108,6 +108,7 @@ namespace OniKit
 
     public sealed partial class KitDevice : ISidescreenButtonControl, IMultiSliderControl
     {
+        internal const float ConfirmationSeconds = 5f;
         private float confirmUntil;
         private ISliderControl[] controls;
         internal string ProductName => string.IsNullOrEmpty(Product) ? T(Design.Source ? "Pick" : "ChooseItem") : new Tag(Product).ProperNameStripLink();
@@ -124,14 +125,14 @@ namespace OniKit
         public int HorizontalGroupID() => -1;
         public int ButtonSideScreenSortOrder() => -10;
 
-        private bool Confirming => confirmUntil > Time.unscaledTime;
+        private bool Confirming => confirmUntil > Time.realtimeSinceStartup;
 
         public void OnSidescreenButtonPressed()
         {
             if (!SidescreenButtonInteractable()) return;
             if (!Running && Design.Hazard && !Confirming)
             {
-                confirmUntil = Time.unscaledTime + 5f;
+                confirmUntil = Time.realtimeSinceStartup + ConfirmationSeconds;
                 StartCoroutine(ExpireConfirmation());
             }
             else SetRunning(!Running);
@@ -140,7 +141,7 @@ namespace OniKit
 
         private IEnumerator ExpireConfirmation()
         {
-            yield return new WaitForSecondsRealtime(5f);
+            yield return new WaitForSecondsRealtime(ConfirmationSeconds);
             if (confirmUntil == 0 || Confirming) yield break;
             confirmUntil = 0;
             RefreshDetails();

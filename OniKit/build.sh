@@ -40,6 +40,8 @@ if source != target or not target.exists():
 PY
 references+=("-r:build/OniKit/PLib.dll")
 python3 art/compile.py build/OniKit/anim/assets
+rsvg-convert art/capsules.svg -o build/capsules.png
+resources+=("-resource:build/capsules.png,OniKit.capsules.png")
 mcs -langversion:7.2 -target:library -optimize+ -out:build/OniKit/OniKit.dll \
   "${resources[@]}" "${references[@]}" src/*.cs
 cp mod.yaml mod_info.yaml LICENSE PLib-LICENSE.txt build/OniKit/

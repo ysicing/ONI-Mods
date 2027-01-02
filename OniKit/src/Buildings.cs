@@ -218,6 +218,13 @@ namespace OniKit
 
         public override void DoPostConfigureComplete(GameObject go)
         {
+            if (design.Kind == Kind.GasSink || design.Kind == Kind.LiquidSink)
+            {
+                // 原版按输入端口自动添加消费者，会绕过停机开关并写入不存在的仓储。
+                // 和管桥一样移除这对组件，由 KitDevice.Fluid 独占管道取料。
+                UnityEngine.Object.DestroyImmediate(go.GetComponent<RequireInputs>());
+                UnityEngine.Object.DestroyImmediate(go.GetComponent<ConduitConsumer>());
+            }
             if (design.Group == Module.Resources || design.Light) go.AddOrGet<LogicOperationalController>();
             if (design.Kind == Kind.Power) go.AddOrGet<Generator>();
             if (design.Kind == Kind.Feeder) new CreatureFeederConfig().DoPostConfigureComplete(go);

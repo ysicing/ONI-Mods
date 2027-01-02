@@ -8,7 +8,7 @@ namespace OniKit
     internal sealed partial class Panel
     {
         private int HomeHeight => 68 + (undo.Available ? 58 : 0) + (Modules.Current.Capture ? 101 : 0) +
-            (Modules.Current.Work ? 101 : 0) + (Modules.Current.Resources || Modules.Current.Art ? 82 : 0);
+            (Modules.Current.Work ? 101 : 0) + (Modules.Current.Resources || Modules.Current.Art || Modules.Current.Capsules ? 82 : 0);
 
         private void Home()
         {
@@ -24,10 +24,13 @@ namespace OniKit
                 HomeRow(Module.Work, y, Tool.Dig, Tool.Build, Tool.Dismantle, Tool.WaterLock);
                 y += 101;
             }
-            int columns = modules.Resources && modules.Art ? 2 : 1;
-            if (modules.Resources && Press(Box(0, columns, y, 68), T("Resources") + "   ›", true))
+            int columns = (modules.Resources ? 1 : 0) + (modules.Art ? 1 : 0) + (modules.Capsules ? 1 : 0);
+            int column = 0;
+            if (modules.Capsules && Press(Box(column++, columns, y, 68), T("Capsules") + "   ›", true))
+                SetPage(Page.Capsules);
+            if (modules.Resources && Press(Box(column++, columns, y, 68), T("Resources") + "   ›", true))
                 SetPage(Page.Resources);
-            if (modules.Art && Press(Box(columns - 1, columns, y, 68), T("Art") + "   ›", true))
+            if (modules.Art && Press(Box(column, columns, y, 68), T("Art") + "   ›", true))
                 SetPage(Page.Art);
             if (undo.Available && Press(Box(0, 1, HomeHeight - 60), T("Undo")))
                 Message(T("Done", undo.Restore(new Selection { World = world })));
@@ -45,6 +48,16 @@ namespace OniKit
         private void Browse()
         {
             int i = 0;
+            if (page == Page.Capsules)
+            {
+                foreach (var tool in CapsuleArt.Tools)
+                {
+                    var slot = Box(i % 2, tool == Tool.Sweep ? 1 : 2, 69 + i / 2 * 79, 70);
+                    if (Press(slot, T("Pod" + tool), icon: Pods.Icon(tool))) { Choose(tool); return; }
+                    i++;
+                }
+                return;
+            }
             if (page == Page.Capture || page == Page.Work)
             {
                 bool capture = page == Page.Capture;
@@ -85,7 +98,7 @@ namespace OniKit
 
         private void Choose(Tool tool)
         {
-            selection = new Selection { Tool = tool, World = world };
+            selection = new Selection { Tool = tool, World = world, Capsule = page == Page.Capsules };
             if (tool == Tool.WaterLock) selection.Kg = 1;
             if (tool == Tool.Fill) { selection.Kg = 1000; selection.Material = SimHashes.Granite; }
             SetPage(Page.Options);
@@ -95,6 +108,11 @@ namespace OniKit
         {
             var s = selection;
             int y = 68;
+            if (s.Capsule && s.Tool != Tool.WaterLock)
+            {
+                s.Radius = (int)Adjust(y, "Range", s.Radius, 1, 10, 1, T("Cells"));
+                y += 52;
+            }
             if (s.Tool == Tool.Build || s.NeedsCreative)
             {
                 if (Press(Box(0, 2, y), T("Quick"), !s.Creative)) s.Creative = false;
@@ -114,7 +132,23 @@ namespace OniKit
                 if (Press(Box(1, 2, y), T(s.Exclude ? "Exclude" : "Include"), s.Exclude)) s.Exclude = !s.Exclude;
                 y += 52;
             }
-            if (s.NeedsPoint || s.Captures)
+            if (s.BlackHole || (s.Fluid && !s.Capsule))
+            {
+                if (Press(Box(0, 3, y), T(s.BlackHole ? "Gather" : "InPlace"), !s.Discard && s.Target < 0))
+                {
+                    s.Discard = false;
+                    s.Target = -1;
+                }
+                if (Press(Box(1, 3, y), T(s.Target < 0 ? "Point" : "ChangePoint"), s.Target >= 0))
+                    SetPage(Page.Target);
+                if (Press(Box(2, 3, y), T("Eliminate"), s.Discard))
+                {
+                    s.Discard = true;
+                    s.Target = -1;
+                }
+                y += 52;
+            }
+            else if (s.NeedsPoint || s.Tool == Tool.Vacuum)
             {
                 if (Press(Box(0, 2, y), T(s.Target < 0 ? "Point" : "ChangePoint"), s.Target >= 0)) SetPage(Page.Target);
                 if (s.Captures && Press(Box(1, 2, y), T("InPlace"), s.Target < 0)) s.Target = -1;
@@ -142,13 +176,17 @@ namespace OniKit
                     Press(Box(1, 2, y), T("Protect") + "   " + T(s.Protect ? "On" : "Off"), s.Protect)) s.Protect = !s.Protect;
                 y += 52;
             }
-            string note = s.Tool == Tool.Release ? "PourHint" : s.NeedsCreative ? "ReplaceHint" :
+            string note = s.Removes ? "EliminateHint" : s.BlackHole ? "GatherHint" :
+                s.Tool == Tool.Release ? "PourHint" : s.NeedsCreative ? "ReplaceHint" :
                 s.Tool == Tool.Build ? (s.Creative ? "FreeHint" : "WorkHint") :
                 s.Tool == Tool.Dismantle || s.Tool == Tool.Dig ? "Marked" :
                 s.Tool == Tool.Vacuum || s.Tool == Tool.Liquid ? "ProtectHint" : "SelectHint";
-            GUI.Label(new Rect(20, y + 5, Width - 40, 388 - y), T(note), caption);
+            string hint = T(note);
+            if (s.Tool == Tool.Liquid && s.Removes && s.Protect) hint += "\n" + T("ProtectHint");
+            GUI.Label(new Rect(20, y + 5, Width - 40, 388 - y), hint, caption);
             bool point = s.NeedsPoint && s.Target < 0;
-            if (Press(new Rect(272, 400, 340, 42), T(point ? "Point" : s.Tool == Tool.WaterLock ? "Place" : "Draw"), false, true))
+            string action = point ? "Point" : s.Tool == Tool.WaterLock ? "Place" : s.Capsule ? "Aim" : "Draw";
+            if (Press(new Rect(272, 400, 340, 42), T(action), false, true))
                 SetPage(point ? Page.Target : Page.Draw);
         }
 

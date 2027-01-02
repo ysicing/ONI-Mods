@@ -35,6 +35,8 @@ namespace OniKit
                 }
                 foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module), typeof(UnlockMode) })
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
+                foreach (var tool in CapsuleArt.Tools)
+                    Check(table.ContainsKey(new Selection { Tool = tool, Capsule = true }.Title), lang + " pod " + tool);
             }
             Select("zh_klei");
             Check(T("Kit") == "基地工具箱", "zh");
@@ -121,7 +123,7 @@ namespace OniKit
                 Modules.Current.StockUnits == 7 && File.ReadAllText(legacy) == old, "import 0.3.0 without editing legacy file");
 
             var draft = JsonConvert.DeserializeObject<Modules>(File.ReadAllText(settings));
-            draft.Capture = draft.Work = draft.Art = false;
+            draft.Capture = draft.Work = draft.Art = draft.Capsules = false;
             draft.ResearchLevel = UnlockMode.Basic;
             draft.StockKg = Modules.MaxKg;
             draft.StockUnits = 1;
@@ -132,6 +134,11 @@ namespace OniKit
             Check(!Modules.Current.AnyEnabled && Modules.Current.ResearchLevel == UnlockMode.Basic &&
                 Modules.Current.StockKg == Modules.MaxKg && Modules.Current.StockUnits == 1,
                 "newer PLib settings must win over the legacy file");
+            var disabled = JsonConvert.DeserializeObject<Modules>(
+                "{\"Capture\":false,\"Work\":false,\"Resources\":false,\"Art\":false}");
+            Check(!disabled.AnyEnabled, "upgrades must not reopen a disabled toolbox");
+            disabled.Capsules = true;
+            Check(disabled.AnyEnabled && disabled.Enabled(Module.Capsules), "standalone capsules");
             File.WriteAllText(settings, "{\"Work\":false}");
             Modules.Load(settings, legacy);
             Check(!Modules.Current.Work && Modules.Current.Resources && Modules.Current.StockKg == 1000 &&
@@ -143,10 +150,36 @@ namespace OniKit
             Console.WriteLine("PLib options, legacy migration, module drafts, stock limits and research settings passed");
         }
 
+        private static void Disposal()
+        {
+            foreach (Tool tool in Enum.GetValues(typeof(Tool)))
+            {
+                var s = new Selection { Tool = tool, Target = 27 };
+                Check(!s.Removes && s.Destination == 27, "never discard by default " + tool);
+                s.Discard = true;
+                bool fluid = tool == Tool.Liquid || tool == Tool.Gas;
+                Check(s.Removes == fluid && (!fluid || s.Destination < 0), "only selected fluids " + tool);
+            }
+            foreach (var tool in CapsuleArt.Tools)
+            {
+                var s = new Selection { Tool = tool, Capsule = true, Start = 12 };
+                Check(s.Place && !s.NeedsPoint && s.Protect && !s.Creative, "safe placement " + tool);
+                Check(s.Removes == (tool == Tool.Gas || tool == Tool.Liquid), "purifiers only " + tool);
+            }
+            var hole = new Selection { Tool = Tool.Sweep, Capsule = true, Start = 12 };
+            Check(hole.HandlesItems && hole.UsesFilter && hole.Destination == 12, "gather at center");
+            hole.Target = 65;
+            Check(!hole.Removes && hole.Destination == 65, "transfer to chosen cell");
+            hole.Discard = true;
+            Check(hole.Removes && hole.Destination < 0, "destruction must not reuse a transfer destination");
+            Console.WriteLine("Bottle defaults, disposal scope, capsule placement and black hole modes passed");
+        }
+
         private static void Main(string[] args)
         {
             Languages();
             Options(args[0]);
+            Disposal();
             Check(Selection.SafeSize(64, 32) && !Selection.SafeSize(65, 32) &&
                 !Selection.SafeSize(int.MaxValue, int.MaxValue) && !Selection.SafeSize(0, 1), "area limits");
             var area = new Selection { Tool = Tool.Vacuum };

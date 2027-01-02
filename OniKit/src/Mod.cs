@@ -17,7 +17,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.3.1";
+        internal const string Version = "0.4.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -31,7 +31,7 @@ namespace OniKit
         }
     }
 
-    internal enum Module { Capture, Work, Resources, Art }
+    internal enum Module { Capture, Work, Resources, Art, Capsules }
 
     // 数值与 0.3.0 的 ResearchLevel 一致，切换语言不会改变存档中的选择。
     internal enum UnlockMode
@@ -47,13 +47,21 @@ namespace OniKit
         internal const int DefaultKg = 1000, DefaultUnits = 10;
         internal const int MaxKg = 100000, MaxUnits = 100;
         internal static Modules Current { get; private set; } = new Modules();
-        internal bool AnyEnabled => Capture || Work || Resources || Art;
+        internal bool AnyEnabled => Capture || Work || Resources || Art || Capsules;
 
         [Option("STRINGS.UI.ONIKIT.CAPTURE", "STRINGS.UI.ONIKIT.MODULESHINT")]
         public bool Capture { get; set; } = true;
 
         [Option("STRINGS.UI.ONIKIT.WORK", "STRINGS.UI.ONIKIT.MODULESHINT")]
         public bool Work { get; set; } = true;
+
+        private bool? capsules;
+        [Option("STRINGS.UI.ONIKIT.CAPSULES", "STRINGS.UI.ONIKIT.MODULESHINT")]
+        public bool Capsules
+        {
+            get => capsules ?? true;
+            set => capsules = value;
+        }
 
         [Option("STRINGS.UI.ONIKIT.ART", "STRINGS.UI.ONIKIT.MODULESHINT")]
         public bool Art { get; set; } = true;
@@ -68,6 +76,8 @@ namespace OniKit
         [OnDeserialized]
         private void Validate(StreamingContext context)
         {
+            // 旧配置缺少胶囊开关时，保留用户主动关闭整个工具箱的选择。
+            if (!capsules.HasValue) Capsules = Capture || Work || Resources || Art;
             if (!Enum.IsDefined(typeof(UnlockMode), ResearchLevel)) ResearchLevel = UnlockMode.NoResearch;
             if (StockKg < 1 || StockKg > MaxKg) StockKg = DefaultKg;
             if (StockUnits < 1 || StockUnits > MaxUnits) StockUnits = DefaultUnits;
@@ -98,6 +108,7 @@ namespace OniKit
             {
                 case Module.Capture: return Capture;
                 case Module.Work: return Work;
+                case Module.Capsules: return Capsules;
                 case Module.Resources: return Resources;
                 default: return Art;
             }

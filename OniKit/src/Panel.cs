@@ -66,7 +66,7 @@ namespace OniKit
             }
         }
 
-        private enum Page { Closed, Home, Capture, Work, Resources, Art, Options, Pick, Target, Draw, Review, Device }
+        private enum Page { Closed, Home, Capture, Work, Capsules, Resources, Art, Options, Pick, Target, Draw, Review, Launch, Device }
         internal static Panel Instance;
         internal bool Open => page != Page.Closed;
         private Page page, parent;
@@ -74,7 +74,11 @@ namespace OniKit
         private readonly LastMove undo = new LastMove();
         private Selection selection;
         private Area preview;
-        private bool dragging, confirm, resume, shifted;
+        private CapsuleArt pods;
+        private CapsuleArt Pods => pods ?? (pods = new CapsuleArt());
+        private CapsuleFlight flight;
+        private bool dragging, resume, shifted, waitForEnterUp;
+        private float confirmUntil;
         private int focus = -1, index, total, world;
         private string hint, skinLanguage;
         private float until;
@@ -109,7 +113,7 @@ namespace OniKit
         }
 
         private string Hotkey => shifted ? "Shift+F8" : "F8";
-        private bool Picking => page == Page.Draw || page == Page.Review || page == Page.Target;
+        private bool Picking => page == Page.Draw || page == Page.Review || page == Page.Target || page == Page.Launch;
         private bool Ready => !KCrashReporter.hasCrash && Game.Instance != null && Game.Instance.GameStarted() && !Game.Instance.IsLoading() &&
             ClusterManager.Instance != null && CameraController.Instance != null && Camera.main != null &&
             PlayerController.Instance != null && (PauseScreen.Instance == null || !PauseScreen.Instance.IsActive());
@@ -117,6 +121,8 @@ namespace OniKit
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            flight?.Dispose();
+            pods?.Dispose();
             if (skin != null) Destroy(skin);
         }
 
@@ -125,17 +131,25 @@ namespace OniKit
             if (Open && (!Ready || ClusterManager.Instance.activeWorldId != world ||
                 ((page == Page.Device || (page == Page.Pick && purpose == Purpose.Product)) && device == null)))
                 SetPage(Page.Closed);
+            // 投放期间维持预览的暂停状态。切换星球或退出选择会先收回胶囊。
+            if (page == Page.Launch && flight.Advance()) ApplySelection();
         }
 
         private float Scale => Mathf.Min(1.25f, Screen.width / 760f, Screen.height / 570f);
 
         private void SetPage(Page next)
         {
+            if (flight != null && next != Page.Launch)
+            {
+                flight.Dispose();
+                flight = null;
+            }
             if (page == Page.Closed && next != Page.Closed) world = ClusterManager.Instance.activeWorldId;
             if (next == Page.Closed && device != null) device.RefreshDetails();
             page = next;
             focus = -1;
-            confirm = false;
+            confirmUntil = 0;
+            waitForEnterUp = false;
             dragging = false;
             keyCell = -1;
             if (!Picking && resume)
@@ -166,9 +180,11 @@ namespace OniKit
                 case Page.Home:
                 case Page.Device: SetPage(Page.Closed); break;
                 case Page.Pick: SetPage(parent); break;
-                case Page.Options: SetPage(selection.Tool <= Tool.Release ? Page.Capture : Page.Work); break;
+                case Page.Options: SetPage(selection.Capsule ? Page.Capsules :
+                    selection.Tool <= Tool.Release ? Page.Capture : Page.Work); break;
                 case Page.Target:
                 case Page.Draw:
+                case Page.Launch:
                 case Page.Review: SetPage(Page.Options); break;
                 default: SetPage(Page.Home); break;
             }
@@ -257,6 +273,18 @@ namespace OniKit
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
+        // 回车长按会重复发出 KeyDown。启停和消除必须松开后才能进行下一次操作。
+        private bool PressOnce(Rect rect, string text, bool selected = false)
+        {
+            var e = Event.current;
+            if (e.type == EventType.KeyUp && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
+                waitForEnterUp = false;
+            bool keyboard = e.type == EventType.KeyDown;
+            if (!Press(rect, text, selected, !selected) || (keyboard && waitForEnterUp)) return false;
+            waitForEnterUp = keyboard;
+            return true;
+        }
+
         private static Rect Box(int column, int columns, float y, float height = 43)
         {
             float width = (Width - 32f) / columns;
@@ -302,11 +330,11 @@ namespace OniKit
                     {
                         if (page == Page.Device) DrawLightPreview();
                         float left = page == Page.Device ? Screen.width / scale - Width - 22 : mid - Width / 2;
-                        int height = page == Page.Home ? HomeHeight : Height;
+                        int height = page == Page.Home ? HomeHeight : page == Page.Device ? DeviceHeight : Height;
                         var rect = new Rect(left, (bottom - height) / 2, Width, height);
                         Paint(rect, Ink);
                         GUI.BeginGroup(rect);
-                        try { Content(); }
+                        try { Content(height); }
                         finally { GUI.EndGroup(); }
                     }
                     total = index;
@@ -326,7 +354,7 @@ namespace OniKit
             }
         }
 
-        private void Content()
+        private void Content(int height)
         {
             if (page == Page.Home) Home();
             else if (page == Page.Options) Options();
@@ -335,11 +363,11 @@ namespace OniKit
             else Browse();
             string title = page == Page.Home ? "OniKit  ·  " + T("Kit") :
                 page == Page.Device && device != null ? T(device.Kind.ToString()) :
-                page == Page.Options ? T(selection.Tool.ToString()) : T(page.ToString());
+                page == Page.Options ? T(selection.Title) : T(page.ToString());
             Paint(new Rect(0, 0, Width, 51), Accent);
             GUI.Label(new Rect(20, 0, Width - 110, 51), title, heading);
             if (Press(new Rect(Width - 58, 7, 48, 37), "×")) SetPage(Page.Closed);
-            if (Open && page != Page.Home && Press(new Rect(20, Height - 60, 160, 42), T("Back"))) Back();
+            if (Open && page != Page.Home && Press(new Rect(20, height - 60, 160, 42), T("Back"))) Back();
         }
     }
 }

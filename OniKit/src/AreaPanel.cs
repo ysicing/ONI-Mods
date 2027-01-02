@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -35,6 +36,9 @@ namespace OniKit
         }
 
         private int keyCell = -1;
+        private int massPage;
+        private string reviewTitle;
+        private string[] massRows;
 
         private static int ScreenToCell(Vector2 pixel)
         {
@@ -71,44 +75,98 @@ namespace OniKit
                 keyCell = next;
         }
 
+        private void Review()
+        {
+            massPage = 0;
+            reviewTitle = T(selection.Title) + "   ·   " + T("Review", preview.Count);
+            massRows = preview.Masses.OrderByDescending(pair => pair.Value)
+                .Select(pair => pair.Key.ProperNameStripLink() + "    " + GameUtil.GetFormattedMass(pair.Value)).ToArray();
+            if (massRows.Length > 1) reviewTitle += "   ·   " + GameUtil.GetFormattedMass(preview.Masses.Values.Sum());
+            until = 0;
+            SetPage(Page.Review);
+        }
+
+        private void DrawReview(float mid, float bottom)
+        {
+            var s = selection;
+            if (Event.current.type == EventType.Repaint)
+            {
+                foreach (int cell in preview.Cells)
+                    Paint(ScreenCell(cell), s.Removes || s.NeedsCreative || s.Tool == Tool.Dismantle ? Danger : Tile);
+                if (s.Capsule) DrawPod(s);
+            }
+            const int perPage = 4;
+            int pages = (massRows.Length + perPage - 1) / perPage;
+            float height = 94 + Mathf.Min(perPage, massRows.Length) * 27;
+            var bar = new Rect(mid - 307, bottom - height - 76, 614, height);
+            Paint(bar, Ink);
+            GUI.Label(new Rect(bar.x + 14, bar.y, 590, 39), reviewTitle, label);
+            int first = massPage * perPage;
+            for (int i = 0; i < perPage && first + i < massRows.Length; i++)
+                GUI.Label(new Rect(bar.x + 14, bar.y + 36 + i * 27, pages > 1 ? 444 : 590, 27), massRows[first + i], caption);
+            if (pages > 1)
+            {
+                if (Press(new Rect(bar.x + 462, bar.y + 42, 38, 36), "‹")) massPage = (massPage + pages - 1) % pages;
+                GUI.Label(new Rect(bar.x + 500, bar.y + 42, 64, 36), (massPage + 1) + "/" + pages, button);
+                if (Press(new Rect(bar.x + 564, bar.y + 42, 38, 36), "›")) massPage = (massPage + 1) % pages;
+            }
+            float y = bar.yMax - 52;
+            if (Press(new Rect(bar.x + 12, y, 150, 40), T(s.Capsule ? "ReAim" : "Again"))) { SetPage(Page.Draw); return; }
+            if (Press(new Rect(bar.x + 170, y, 150, 40), T("Cancel"))) { Back(); return; }
+            bool confirm = confirmUntil > Time.realtimeSinceStartup;
+            string action = s.Removes ? (confirm ? "ConfirmErase" : "Eliminate") : s.Capsule ? "Deploy" : "Apply";
+            if (!PressOnce(new Rect(bar.x + 330, y, 272, 40), T(action))) return;
+            if (s.Removes && !confirm)
+            {
+                confirmUntil = Time.realtimeSinceStartup + KitDevice.ConfirmationSeconds;
+                return;
+            }
+            if (s.Capsule)
+            {
+                flight = new CapsuleFlight(Pods, s, preview.Cells);
+                SetPage(Page.Launch);
+            }
+            else ApplySelection();
+        }
+
+        private void ApplySelection()
+        {
+            try { Message(T("Done", preview.Execute(selection, undo))); }
+            finally { SetPage(Page.Closed); }
+        }
+
+        private void DrawPod(Selection s)
+        {
+            var r = ScreenCell(s.Start);
+            float side = Mathf.Max(28, r.width * 1.35f);
+            var icon = Pods.Icon(s.Tool);
+            var uv = icon.rect;
+            GUI.DrawTextureWithTexCoords(new Rect(r.center.x - side / 2, r.center.y - side / 2, side, side),
+                icon.texture, new Rect(uv.x / icon.texture.width, 0, uv.width / icon.texture.width, 1));
+        }
+
         private void DrawWorld(float mid, float bottom)
         {
+            if (page == Page.Launch) return;
             var s = selection;
             var e = Event.current;
             if (s.Target >= 0 && s.Visible(s.Target)) Paint(ScreenCell(s.Target), Marker);
-            if (page == Page.Review)
-            {
-                if (e.type == EventType.Repaint)
-                    foreach (int cell in preview.Cells)
-                        Paint(ScreenCell(cell), s.NeedsCreative || s.Tool == Tool.Dismantle ? Danger : Tile);
-                var bar = new Rect(mid - 307, bottom - 170, 614, 94);
-                Paint(bar, Ink);
-                GUI.Label(new Rect(bar.x + 14, bar.y, 590, 39),
-                    T(s.Tool.ToString()) + "   ·   " + T("Review", preview.Count), label);
-                if (Press(new Rect(bar.x + 12, bar.y + 42, 150, 40), T("Again"))) SetPage(Page.Draw);
-                if (Press(new Rect(bar.x + 170, bar.y + 42, 150, 40), T("Cancel"))) Back();
-                if (Press(new Rect(bar.x + 330, bar.y + 42, 272, 40), T("Apply"), false, true))
-                {
-                    int count = preview.Execute(s, undo);
-                    SetPage(Page.Closed);
-                    Message(T("Done", count));
-                }
-                return;
-            }
+            if (page == Page.Review) { DrawReview(mid, bottom); return; }
             MoveCursor(e);
             // 按下和释放可能落在同一帧，分别换算事件坐标。
             int cursor = keyCell >= 0 ? keyCell : ScreenToCell(e.mousePosition * Scale);
             bool enter = keyCell >= 0 && e.type == EventType.KeyDown &&
                 (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter);
             bool beginSelection = (enter && !dragging) || (e.type == EventType.MouseDown && e.button == 0);
-            bool finishSelection = (enter && (dragging || s.Tool == Tool.WaterLock)) ||
+            bool finishSelection = (enter && (dragging || s.Place)) ||
                 (keyCell < 0 && e.type == EventType.MouseUp && e.button == 0);
             var strip = new Rect(mid - 300, 92, 600, 43);
             Paint(strip, Ink);
-            string key = page == Page.Target ? "TargetHint" : s.Tool == Tool.WaterLock ? "PlaceHint" : "DragHint";
+            string key = page == Page.Target ? "TargetHint" : s.Tool == Tool.WaterLock ? "PlaceHint" :
+                s.Capsule ? "AimHint" : "DragHint";
             if (keyCell >= 0)
             {
-                key = page == Page.Target || s.Tool == Tool.WaterLock ? "KeyPoint" : dragging ? "KeyEnd" : "KeyStart";
+                key = page == Page.Target || s.Place ? "KeyPoint" : dragging ? "KeyEnd" : "KeyStart";
                 Paint(ScreenCell(cursor), s.Visible(cursor) ? Marker : Danger);
             }
             GUI.Label(strip, T(key), button);
@@ -120,6 +178,7 @@ namespace OniKit
                     e.Use();
                     if (!s.Open(cursor)) { Message(T("NeedOpen")); return; }
                     s.Target = cursor;
+                    s.Discard = false;
                     SetPage(s.NeedsPoint ? Page.Draw : Page.Options);
                 }
                 return;
@@ -130,14 +189,15 @@ namespace OniKit
                 s.Start = s.End = cursor;
                 dragging = true;
             }
-            if (!dragging && s.Tool != Tool.WaterLock) return;
-            if (!dragging) s.Start = cursor;
+            if (!dragging && !s.Place) return;
+            if (s.Place) s.Start = cursor;
             s.End = cursor;
             if (s.Bounds(out var rect) && e.type == EventType.Repaint)
             {
                 var start = ScreenCell(Grid.XYToCell(rect.xMin, rect.yMax - 1));
                 var end = ScreenCell(Grid.XYToCell(rect.xMax - 1, rect.yMin));
-                Paint(Rect.MinMaxRect(start.x, start.y, end.xMax, end.yMax), Tile);
+                Paint(Rect.MinMaxRect(start.x, start.y, end.xMax, end.yMax), s.Removes ? Danger : Tile);
+                if (s.Capsule) DrawPod(s);
                 if (s.Tool == Tool.WaterLock)
                     for (int i = 0; i < s.Layers.Count; i++)
                     {
@@ -151,8 +211,18 @@ namespace OniKit
             dragging = false;
             if (!s.Bounds(out rect)) { Message(T("Bounds", Selection.Limit)); return; }
             preview = Area.Inspect(s);
-            if (preview.Count == 0) { Message(T("Empty")); return; }
-            SetPage(Page.Review);
+            if (preview.BlockedDestination)
+            {
+                Message(T("BlockedPoint"));
+                if (s.Target >= 0) SetPage(Page.Target);
+                return;
+            }
+            if (preview.Count == 0)
+            {
+                Message(T(s.Tool == Tool.WaterLock && !s.HasSupport() ? "NeedSupport" : s.Capsule ? "EmptyPod" : "Empty"));
+                return;
+            }
+            Review();
         }
     }
 }

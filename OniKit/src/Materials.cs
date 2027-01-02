@@ -29,6 +29,14 @@ namespace OniKit
                     yield return node.pickupable;
         }
 
+        // 黑洞可搬运这些物资，但不能连同容器内部的物品或独有藏品一起删除。
+        internal static bool Disposable(Pickupable item)
+        {
+            var id = item.GetComponent<KPrefabID>();
+            return item.GetComponent<Storage>() == null && !id.HasTag(GameTags.Robot) &&
+                !id.HasTag(GameTags.Artifact) && !id.HasTag(GameTags.Keepsake) && !id.HasTag(GameTags.Dead);
+        }
+
         internal static void Move(Pickupable item, int cell)
         {
             item.transform.SetPosition(Grid.CellToPosCBC(cell, Grid.SceneLayer.Ore));
@@ -75,7 +83,7 @@ namespace OniKit
     {
         private readonly List<System.Tuple<Pickupable, int, float>> items = new List<System.Tuple<Pickupable, int, float>>();
         private int destination;
-        internal bool Available => items.Count > 0;
+        internal bool Available => items.Count > 0 && Grid.IsValidCellInWorld(destination, ClusterManager.Instance.activeWorldId);
 
         internal void Clear() => items.Clear();
 

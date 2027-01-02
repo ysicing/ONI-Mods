@@ -5,6 +5,9 @@ namespace OniKit
 {
     internal sealed partial class Panel
     {
+        // 管道和瓶装物销毁器只有警告及启停按钮。
+        private int DeviceHeight => device != null && device.Design.Sink && !device.Design.HasChoice ? 200 : Height;
+
         private void Controls()
         {
             var d = device;
@@ -13,14 +16,18 @@ namespace OniKit
             else if (d.Design.Group == Module.Art) ArtControls(d);
             else ResourceControls(d);
             if (d.Design.Group == Module.Resources && !d.Design.Hazard) return;
-            bool warning = d.Design.Hazard;
+            bool confirm = confirmUntil > Time.realtimeSinceStartup;
             string key = d.Running ? "Stop" : confirm ? "Confirm" : "Start";
             if (!d.Running && d.Design.HasChoice && string.IsNullOrEmpty(d.Product)) return;
-            if (Press(new Rect(300, 400, 312, 42), T(key), d.Running, !d.Running))
+            if (PressOnce(new Rect(300, DeviceHeight - 60, 312, 42), T(key), d.Running))
             {
-                if (!d.Running && warning && !confirm) { confirm = true; return; }
+                if (!d.Running && d.Design.Hazard && !confirm)
+                {
+                    confirmUntil = Time.realtimeSinceStartup + KitDevice.ConfirmationSeconds;
+                    return;
+                }
                 d.SetRunning(!d.Running);
-                confirm = false;
+                confirmUntil = 0;
             }
         }
 
@@ -57,7 +64,7 @@ namespace OniKit
             }
             string hint = d.Kind == Kind.Bin ? "BinHint" : d.Kind == Kind.Radbolt ? "BoltHint" :
                 d.Design.Hint;
-            GUI.Label(new Rect(20, 329, Width - 40, 65), T(hint), caption);
+            GUI.Label(new Rect(20, DeviceHeight - 131, Width - 40, 65), T(hint), caption);
         }
 
         private void ArtControls(KitDevice d)
