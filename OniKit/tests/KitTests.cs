@@ -39,6 +39,7 @@ namespace OniKit
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
                 foreach (var design in Design.All) Check(table.ContainsKey(design.Hint), lang + " " + design.Hint);
                 foreach (var key in new[] { "DirtTile", "DirtTileDesc", "DirtTileEffect", "ShowAllIceRecipes",
+                    "NoCrowding", "NoCrowdingHint",
                     "AutoEject", "AutoEjectHint", "PurifierBoost", "WaterTooCold", "WaterTooHot", "WaterTemperatureHint", "WaterNoPower",
                     "WaterThrough", "AirOverheated", "HydroWaiting", "AlgaeSeed", "AlgaeCarbon", "AlgaePressure",
                     "AlgaeGrowing" })
@@ -152,6 +153,7 @@ namespace OniKit
             Modules.Load(settings, legacy);
             Check(Enum.GetValues(typeof(Module)).Cast<Module>().All(Modules.Current.Enabled),
                 "all modules default to enabled");
+            Check(!Modules.Current.NoCrowding, "crowding rules remain unchanged by default");
             Check(!File.Exists(settings), "opening options should not write a blank configuration");
             const string old = "{\"Resources\":false,\"ResearchLevel\":2,\"StockKg\":250,\"StockUnits\":7}";
             File.WriteAllText(legacy, old);
@@ -166,15 +168,20 @@ namespace OniKit
             draft.ResearchLevel = UnlockMode.Basic;
             draft.StockKg = Modules.MaxKg;
             Check(!draft.ShowAllIceRecipes, "older settings hide undiscovered ice recipes");
+            Check(!draft.NoCrowding, "older settings preserve vanilla critter density");
+            draft.NoCrowding = true;
             draft.ShowAllIceRecipes = true;
             draft.StockUnits = 1;
-            Check(!draft.AnyEnabled && Modules.Current.AnyEnabled && File.ReadAllText(settings) == old,
+            Check(!draft.AnyEnabled && Modules.Current.AnyEnabled && !Modules.Current.NoCrowding &&
+                File.ReadAllText(settings) == old,
                 "cancel must leave active modules and saved stock untouched");
             File.WriteAllText(settings, JsonConvert.SerializeObject(draft));
             Modules.Load(settings, legacy);
             Check(!Modules.Current.AnyEnabled && Modules.Current.ResearchLevel == UnlockMode.Basic &&
                 Modules.Current.StockKg == Modules.MaxKg && Modules.Current.StockUnits == 1 && Modules.Current.ShowAllIceRecipes,
                 "newer PLib settings must win over the legacy file");
+            Check(Modules.Current.NoCrowding && !Modules.Current.Resources,
+                "critter crowding is independent of resource buildings");
             var disabled = JsonConvert.DeserializeObject<Modules>(
                 "{\"Capture\":false,\"Work\":false,\"Resources\":false,\"Art\":false}");
             Check(!disabled.AnyEnabled, "upgrades must not reopen a disabled toolbox");
@@ -440,7 +447,7 @@ namespace OniKit
                     tool == Tool.Fill || tool == Tool.DirtFill), tool.ToString());
                 Check(area.NeedsPoint == (tool == Tool.Sweep || tool == Tool.Move || tool == Tool.Release), tool.ToString());
             }
-            Check(Design.All.Length == 45 && Design.All.Select(d => d.Id).Distinct().Count() == 45, "distinct ids");
+            Check(Design.All.Length == 46 && Design.All.Select(d => d.Id).Distinct().Count() == 46, "distinct ids");
             Check(Design.All.Select(d => d.Icon).Distinct().Count() == Design.All.Length, "unique building icons");
             foreach (var d in Design.All)
             {
@@ -454,7 +461,13 @@ namespace OniKit
                 Check(d.Icon == d.Animation, "preview does not match " + d.Id);
             }
             Check(Design.For(Kind.Seeds).Id == "OniKitSeeds" && (int)Kind.Mood == 23, "old save ids");
-            Check(Design.All.Count(d => d.Group == Module.Resources) == 34, "resource count");
+            Check(Design.All.Count(d => d.Group == Module.Resources) == 35, "resource count");
+            var planter = Design.For(Kind.WildPlanter);
+            Check(planter.Id == "OniKitWildPlanter" && planter.Category == "Farm" && planter.Relative == "PlanterBox" &&
+                !planter.HasControls && planter.Placement == BuildLocationRule.OnFoundationRotatable &&
+                planter.Hint == "WildPlanterHint", "rotatable wild planter with native seed selection");
+            Check(ResearchGate.Requirement(planter, 1) == "FarmingTech" &&
+                ResearchGate.Requirement(planter, 2) == "Agriculture", "wild planter research");
             var wall = Design.For(Kind.IndoorUnit);
             var floor = Design.For(Kind.FloorUnit);
             Check(wall.Id == "OniKitIndoorUnit" && wall.Indoor && wall.Placement == BuildLocationRule.Anywhere &&
@@ -505,13 +518,13 @@ namespace OniKit
             Check(StockCatalog.StableTemperature(232.15f, 0, 273.15f) == 232.15f, "ice");
             Check(StockCatalog.StableTemperature(300, 0, 1800) == 300, "steel");
             Check(StockCatalog.StableTemperature(295, 0, 2) == 1, "phase protection");
-            Console.WriteLine("45 distinct building icons, packaged KAnim files, greenhouse, wall and floor AC units, vents, heat exchange, battery meters and feeders passed");
+            Console.WriteLine("46 distinct building icons, packaged KAnim files, greenhouse, wall and floor AC units, vents, heat exchange, battery meters and feeders passed");
             Check(KitDevice.Deficit(100, 40, 100) == 60, "refill");
             Check(KitDevice.Deficit(100, 120, 60) == 0, "keep excess stock");
             Check(KitDevice.Deficit(100, 80, 5) == 5, "capacity");
             Check(Artwork.Lux(1500, false, 0) == 1500 && Artwork.Lux(1500, true, 0) == 0 &&
                 Artwork.Lux(1500, true, 10) == 150, "night");
-            Console.WriteLine("Area, filters, lock protection, creative mode, 45 buildings, stock limits and night lighting passed");
+            Console.WriteLine("Area, filters, lock protection, creative mode, 46 buildings, stock limits and night lighting passed");
         }
     }
 }

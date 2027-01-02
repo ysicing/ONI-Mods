@@ -234,6 +234,21 @@ def hydro_battery(model):
     return sprites, states, bounds
 
 
+def wild_planter(model):
+    bounds = (200, 200)
+    box = '<use xlink:href="#box"/>'
+    shoot = '<use xlink:href="#shoot"/>'
+    sprites = {"ui": (box + shoot, 184, 184), "place": (f'<g opacity=".6">{box + shoot}</g>', *bounds),
+               "box": (box, *bounds), "shoot": (shoot, *bounds)}
+    states = {"ui": [["ui"]], "place": [["place"]], "off": [["box"]], "idle": [["shoot", "box"]],
+              "on": [["shoot", "box"]], "working": []}
+    for frame, angle in enumerate((-6, -3, 2, 6, 3, -2)):
+        name = "leaf" + str(frame)
+        sprites[name] = (f'<g transform="rotate({angle} 31 30)">{shoot}</g>', *bounds)
+        states["working"].append([name, "box"])
+    return sprites, states, bounds
+
+
 def algae_greenhouse(model):
     bounds = (600, 800)
     tank = '<use xlink:href="#tank"/>'
@@ -377,7 +392,8 @@ def compile_art(output):
                      for filename in ("buildings.svg", "models.svg"))
     defs = ''.join(ET.tostring(root.find("{*}defs"), encoding="unicode") for root in (sheet, models))
     resources = json.loads((Path(__file__).with_name("resources") / "sprites.json").read_text())
-    standalone = {"HydroBattery": hydro_battery, "AlgaeGreenhouse": algae_greenhouse}
+    standalone = {"HydroBattery": hydro_battery, "AlgaeGreenhouse": algae_greenhouse,
+                  "WildPlanter": wild_planter}
     appliances = {"PressureVent": (1, 1), "GasIntake": (1, 1), "IndoorUnit": (2, 1),
                   "FloorUnit": (1, 3), "OutdoorUnit": (2, 2), "AirPurifier": (1, 2), "WaterPurifier": (2, 2)}
     appliances.update({kind: (1, 2) for kind in CONVERTERS})

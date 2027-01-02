@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 using HarmonyLib;
 using Newtonsoft.Json;
@@ -18,7 +19,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.8.0";
+        internal const string Version = "0.9.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -31,6 +32,26 @@ namespace OniKit
             new PPatchManager(harmony).RegisterPatchClass(typeof(DoorSignals));
             base.OnLoad(harmony);
             Debug.Log("[OniKit] Loaded " + Version + " (" + Language + ")");
+        }
+
+        public override void OnAllModsLoaded(Harmony harmony, IReadOnlyList<KMod.Mod> mods)
+        {
+            base.OnAllModsLoaded(harmony, mods);
+            // 等工坊模组实际加载后再判断，避免两个模组同时修改拥挤规则。
+            if (mods.Any(m => m.label.id == "3566537088" && m.IsActive())) return;
+
+            // 梳理站和修剪站从房间的动物列表选目标。只改群体判定，保留空间统计和单只动物的封闭判定。
+            var analysis = typeof(OvercrowdingMonitor.RegionAnalysis);
+            var filter = new HarmonyMethod(typeof(Mod), nameof(FilterCrowding));
+            harmony.Patch(AccessTools.PropertyGetter(analysis, nameof(OvercrowdingMonitor.RegionAnalysis.IsOvercrowded)),
+                postfix: filter);
+            harmony.Patch(AccessTools.PropertyGetter(analysis, nameof(OvercrowdingMonitor.RegionAnalysis.IsFutureOvercrowded)),
+                postfix: filter);
+        }
+
+        private static void FilterCrowding(ref bool __result)
+        {
+            if (Modules.Current.NoCrowding) __result = false;
         }
     }
 
@@ -114,6 +135,9 @@ namespace OniKit
 
         [Option("STRINGS.UI.ONIKIT.ART", "STRINGS.UI.ONIKIT.MODULESHINT")]
         public bool Art { get; set; } = true;
+
+        [Option("STRINGS.UI.ONIKIT.NOCROWDING", "STRINGS.UI.ONIKIT.NOCROWDINGHINT")]
+        public bool NoCrowding { get; set; }
 
         [DynamicOption(typeof(ResourceOptions))]
         public bool Resources { get; set; } = true;

@@ -15,7 +15,8 @@ namespace OniKit
         Medicine, Wardrobe, BottleBin, CanisterBin, Display, Lumber, Heater, HydroBattery,
         PressureVent, GasIntake, IndoorUnit, OutdoorUnit, FloorUnit, AirPurifier, WaterPurifier,
         AlgaeGreenhouse,
-        CarbonPurifier, ChlorinePurifier, OxygenPurifier, NaturalGasPurifier, HydrogenPurifier
+        CarbonPurifier, ChlorinePurifier, OxygenPurifier, NaturalGasPurifier, HydrogenPurifier,
+        WildPlanter
     }
 
     internal sealed class Design
@@ -36,7 +37,8 @@ namespace OniKit
         internal bool Purifier => InputGas != SimHashes.Vacuum;
         internal bool GasConverter => Purifier && Kind != Kind.AirPurifier;
         private bool Dedicated => GasPort || SplitUnit || Purifier ||
-            Kind == Kind.WaterPurifier || Kind == Kind.HydroBattery || Kind == Kind.AlgaeGreenhouse;
+            Kind == Kind.WaterPurifier || Kind == Kind.HydroBattery || Kind == Kind.AlgaeGreenhouse ||
+            Kind == Kind.WildPlanter;
         internal bool HasControls => !Inventory && !Dedicated && Kind != Kind.Heater && Kind != Kind.Display;
         internal bool SelectStock => Inventory && Kind != Kind.Lumber;
         internal string Hint => Kind == Kind.Power ? "PowerHint" : Source ? "SourceHint" :
@@ -118,7 +120,8 @@ namespace OniKit
             new Design(Kind.ChlorinePurifier, SimHashes.ChlorineGas, SimHashes.BleachStone),
             new Design(Kind.OxygenPurifier, SimHashes.Oxygen, SimHashes.OxyRock),
             new Design(Kind.NaturalGasPurifier, SimHashes.Methane, SimHashes.Fertilizer),
-            new Design(Kind.HydrogenPurifier, SimHashes.Hydrogen, SimHashes.Water)
+            new Design(Kind.HydrogenPurifier, SimHashes.Hydrogen, SimHashes.Water),
+            new Design(Kind.WildPlanter, "Farm", "PlanterBox", 1, BuildLocationRule.OnFoundationRotatable)
         };
 
         internal static Design For(Kind kind) => All[(int)kind];

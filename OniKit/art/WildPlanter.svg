@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <defs>
+    <g id="box" stroke="#342432" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#a15235" d="M7 36h50l-5 26H12Z"/>
+      <path fill="#ed9b4d" d="M11 39h42l-3 18-37 1Z" stroke="none"/>
+      <path fill="none" stroke="#af5d38" stroke-width="1.6" d="m14 51 12 1m-6-5 9 1m7 6 13-2m-5-4 6-1"/>
+      <path fill="#6e443a" d="m5 34 9-8 8 1 9-5 9 4 8-1 11 9Z"/>
+      <path fill="none" stroke="#c28d64" d="m16 30 3-1m25 1 2-1"/>
+      <rect x="3" y="33" width="58" height="10" rx="3" fill="#d7803e"/>
+      <path fill="none" stroke="#ffce76" d="M6 36h51"/>
+      <path fill="#688c8f" d="M9 33h7l2 27h-6Zm39 0h7l-3 27h-6Z"/>
+      <path stroke="#cbecde" d="M12 37h.1M51 37h.1M15 56h.1M49 56h.1"/>
+      <path fill="#ffe7ae" d="M26 51q6-13 13-1-5 12-13 1Z"/>
+      <path stroke-width="1.7" d="m29 52 5-3"/>
+    </g>
+    <g id="shoot" stroke="#292937" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#69c76f" d="M32 22Q27 4 55 4q-1 22-23 18Z"/>
+      <path fill="none" stroke="#cff489" d="M36 15q4-6 14-8"/>
+      <path fill="#b1dd57" d="M31 25Q12 27 9 11q21-3 22 14Z"/>
+      <path fill="none" stroke="#e8f797" d="M14 14q8 0 12 5"/>
+      <path fill="none" d="M31 30q-1-9 13-17M21 19q6 2 10 8"/>
+    </g>
+  </defs>
+  <use xlink:href="#box"/>
+  <use xlink:href="#shoot"/>
+</svg>
