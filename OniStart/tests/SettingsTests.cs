@@ -132,11 +132,43 @@ namespace OniStart
             Require(!legacy.Advanced && legacy.Pod.Items.Count == 1, "取消编辑不能更改生效中的规则");
         }
 
+        private static void CheckRoomSizes()
+        {
+            var legacy = JsonConvert.DeserializeObject<Settings>("{}");
+            Require(legacy.RoomSize == 240 && legacy.RoomSizeOverrides.Count == 0, "未设置房间大小时默认上限为 240 格");
+            var edit = Settings.Copy(legacy);
+            edit.RoomSize = 119;
+            Reject(edit);
+            edit.RoomSize = 481;
+            Reject(edit);
+            edit.RoomSize = 360;
+            edit.RoomSizeOverrides["Farm"] = 119;
+            Reject(edit);
+            edit.RoomSizeOverrides["Farm"] = 481;
+            Reject(edit);
+            edit.RoomSizeOverrides["Farm"] = 120;
+            edit.Validate();
+            Require(legacy.RoomSizeFor("Farm") == 240, "房间草稿不能改动原配置");
+            edit.RoomSizeOverrides.Clear();
+            Require(edit.RoomSizeFor("Farm") == 360, "取消单独设置后跟随统一上限");
+
+            var room = new Room { cavity = new CavityInfo() };
+            foreach (int size in new[] { 120, 240, 241, 480 })
+            {
+                var limit = new RoomSizes.Limit(size);
+                room.cavity.cells = Enumerable.Range(0, size).ToList();
+                Require(limit.isSatisfied(room) && limit.name.Contains(size.ToString()), "上限本身应满足面积要求且显示正确");
+                room.cavity.cells.Add(size);
+                Require(!limit.isSatisfied(room), "多一格应判定为超出上限");
+            }
+        }
+
         public static void Main(string[] args)
         {
             CheckLanguages();
             CheckTraitSelection();
             CheckPrinter();
+            CheckRoomSizes();
             // 离线没有游戏数据库，跳过构造器中的随机抽卡，只测改名对现有卡片的影响。
             var card = (MinionStartingStats)System.Runtime.Serialization.FormatterServices
                 .GetUninitializedObject(typeof(MinionStartingStats));
@@ -170,6 +202,8 @@ namespace OniStart
             s.InterestMax = 20;
             s.Validate();
             s.InterestMax = 35;
+            s.RoomSize = 120;
+            s.RoomSizeOverrides["Farm"] = 480;
             s.Crew.RemoveAt(2);
             s.Crew[0].Name = "开拓者";
             s.Crew[0].Levels["Digging"] = 12;
@@ -185,6 +219,7 @@ namespace OniStart
             Require(File.Exists(file + ".bak"), "覆盖前应备份");
             Settings.Load(file);
             s = Settings.Active;
+            Require(s.RoomSizeFor("Farm") == 480 && s.RoomSizeFor("Kitchen") == 120, "回读后保留单独和统一的房间上限");
             Require(s.InterestLevel == 10 && s.Crew[0].Levels["Digging"] == 12, "兴趣属性和个人指定值应独立保存");
             Require(s.RandomInterestLevels && s.InterestMin == 20 && s.InterestMax == 35, "随机模式和上下限应独立保存");
             Require(s.Crew.Count == 2 && s.Pod.Candidates.Count == 3, "读取时不应叠加默认成员");

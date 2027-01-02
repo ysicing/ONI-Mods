@@ -12,7 +12,7 @@ namespace OniStart
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.8.0";
+        internal const string Version = "0.9.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -27,6 +27,9 @@ namespace OniStart
     internal sealed class Settings
     {
         internal const int MaxAttributeLevel = 100;
+        internal const int MinRoomSize = 120;
+        internal const int DefaultRoomSize = 240;
+        internal const int MaxRoomSize = 480;
         internal static Settings Active = new Settings();
         internal static bool LoadFailed;
         private static string file;
@@ -36,12 +39,19 @@ namespace OniStart
         public bool RandomInterestLevels;
         public int InterestMin = 1;
         public int InterestMax = MaxAttributeLevel;
+        public int RoomSize = DefaultRoomSize;
+        public Dictionary<string, int> RoomSizeOverrides = new Dictionary<string, int>();
         public StarMap Map;
         // 默认队员仅用于新配置。Json.NET 否则会向已有列表追加。
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<Member> Crew = new List<Member> { new Member(), new Member(), new Member() };
         public Dictionary<string, List<Member>> Presets = new Dictionary<string, List<Member>>();
         public Printer Pod = new Printer();
+
+        internal int RoomSizeFor(string id)
+        {
+            return RoomSizeOverrides.TryGetValue(id, out int size) ? size : RoomSize;
+        }
 
         internal static T Copy<T>(T value)
         {
@@ -82,6 +92,9 @@ namespace OniStart
             Check(Crew.Count >= 1 && Crew.Count <= 12, T("InvalidCrew"));
             Check(InterestLevel >= 0 && InterestLevel <= MaxAttributeLevel, T("InvalidMember"));
             Check(InterestMin >= 1 && InterestMin <= InterestMax && InterestMax <= MaxAttributeLevel, T("InvalidMember"));
+            Check(RoomSize >= MinRoomSize && RoomSize <= MaxRoomSize && RoomSizeOverrides != null &&
+                RoomSizeOverrides.Values.All(size => size >= MinRoomSize && size <= MaxRoomSize),
+                T("InvalidRoomSize", MinRoomSize, MaxRoomSize));
             Check(Pod.Candidates.Count <= 8 && Pod.Packages >= 0 && Pod.Packages <= 8 &&
                 (!Pod.Custom || Pod.Candidates.Count + Pod.Packages > 0), T("NeedOffer"));
             Check(Pod.Cycles >= 0 && Pod.Cycles <= 100 && Pod.Cap >= 0 && Pod.Cap <= 500 &&

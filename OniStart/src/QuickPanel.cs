@@ -38,7 +38,7 @@ namespace OniStart
 
     internal sealed partial class Panel
     {
-        private enum ManagerPage { Printer, Skills, Team, Presets, StartTraits, Worlds }
+        private enum ManagerPage { Printer, Skills, Team, Presets, StartTraits, Worlds, Rooms }
         private ManagerPage managerPage;
         private StarMap quickMap;
 
@@ -59,6 +59,7 @@ namespace OniStart
             ApplyQuickMap();
             quickMap = null;
             managerPage = next;
+            if (next == ManagerPage.Rooms) PrepareRooms();
             picking = false;
             focus = -1;
             section = next == ManagerPage.Team ? 1 : 0;
@@ -86,7 +87,7 @@ namespace OniStart
             if (source is ModsScreen)
             {
                 next = (ManagerPage)Tabs((int)managerPage, T("PodOptions"), T("Skills"), T("EditStarters"),
-                    T("Presets"), T("StartTraits"), T("ClusterLayout"));
+                    T("Presets"), T("StartTraits"), T("ClusterLayout"), T("RoomSizes"));
             }
             else if (source is MinionSelectScreen && Settings.Active.Advanced)
             {
@@ -110,6 +111,7 @@ namespace OniStart
                 case ManagerPage.Worlds: DrawWorlds(); break;
                 case ManagerPage.Presets: DrawPresets(); break;
                 case ManagerPage.Skills: DrawSkills(); break;
+                case ManagerPage.Rooms: DrawRooms(); break;
             }
             GUILayout.EndHorizontal();
         }

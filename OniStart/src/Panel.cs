@@ -299,6 +299,11 @@ namespace OniStart
             action = Style(skin.button, Button, 16);
             active = Style(skin.button, Selected, 16);
             primary = Style(skin.button, Accent, 17);
+            skin.horizontalSlider.border = new RectOffset();
+            skin.horizontalSlider.normal.background = action.hover.background;
+            skin.horizontalSliderThumb.border = new RectOffset();
+            skin.horizontalSliderThumb.normal.background = Fill(new Color32(183, 201, 215, 255));
+            skin.horizontalSliderThumb.hover.background = skin.horizontalSliderThumb.active.background = Texture2D.whiteTexture;
             surface = new GUIStyle { padding = new RectOffset(20, 20, 16, 16) };
             surface.normal.background = Fill(Ink);
             headline = new GUIStyle(skin.label) { fontSize = 21 };

@@ -15,6 +15,11 @@ From the main menu, open [b]Mods → OniStart → Options → Skill progression 
 
 Each regular starting Duplicant and Printing Pod candidate rolls each relevant attribute independently. Interests that share an attribute use a single roll. Rerolling generates new values. Recruits keep the starting levels shown on their cards. Individual and preset overrides take priority. Bionic Duplicants and existing colonists are unaffected.
 
+[h2]Room sizes[/h2]
+In [b]Options → Room sizes[/b], set a common limit of 120 to 480 tiles. The default is 240. You can also adjust individual rooms such as Greenhouses and Stables. Rooms that upgrade into one another share a limit. Minimum sizes and other requirements stay the same. These limits apply to new and existing colonies.
+
+If the Workshop mod Modify the room size is active, it controls room sizes.
+
 [h2]Printing Pod and defaults[/h2]
 Reroll replaces Reject All by default. You can see a fresh set of offers without spending your print. Turn off Unlimited rerolls in Pod options to restore Reject All.
 

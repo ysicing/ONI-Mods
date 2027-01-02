@@ -1,8 +1,8 @@
-OniStart 0.8.0 · First Workshop release
+OniStart 0.9.0 · Custom room sizes
 
-• Pick traits for each asteroid on the destination screen. Turn on Advanced editing to change the cluster layout.
-• Manage 1–12 starting Duplicants on one screen, edit traits and save or load crew presets.
-• New in Skill progression → Interest level. Keep the game defaults, choose a fixed value or set a random range within +1 to +100. Individual and preset overrides take priority.
-• Adjust the print interval and the number of candidates and Care Packages. Rerolling is enabled by default and keeps your print available.
+• Open Options → Room sizes to set the maximum room size. The default is 240 tiles. Adjust it one tile at a time from 120 to 480.
+• Set one limit for all 18 room types or adjust any of the 12 groups separately, including Greenhouses and Stables. Minimum size, height and decor requirements stay the same.
+• Limits apply to new and existing colonies. Lowering a limit removes room bonuses from rooms that exceed it.
+• If you also run Modify the room size, that mod controls room sizes. Disable it and restart the game to use your saved OniStart limits.
 
 Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.
