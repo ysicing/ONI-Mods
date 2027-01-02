@@ -12,7 +12,7 @@ namespace OniStart
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.7.0";
+        internal const string Version = "0.8.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -26,10 +26,16 @@ namespace OniStart
 
     internal sealed class Settings
     {
+        internal const int MaxAttributeLevel = 100;
         internal static Settings Active = new Settings();
         internal static bool LoadFailed;
         private static string file;
         public bool Advanced;
+        // 非随机时，0 沿用游戏按兴趣数和特质分配的初始属性。
+        public int InterestLevel;
+        public bool RandomInterestLevels;
+        public int InterestMin = 1;
+        public int InterestMax = MaxAttributeLevel;
         public StarMap Map;
         // 默认队员仅用于新配置。Json.NET 否则会向已有列表追加。
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
@@ -74,6 +80,8 @@ namespace OniStart
         internal void Validate()
         {
             Check(Crew.Count >= 1 && Crew.Count <= 12, T("InvalidCrew"));
+            Check(InterestLevel >= 0 && InterestLevel <= MaxAttributeLevel, T("InvalidMember"));
+            Check(InterestMin >= 1 && InterestMin <= InterestMax && InterestMax <= MaxAttributeLevel, T("InvalidMember"));
             Check(Pod.Candidates.Count <= 8 && Pod.Packages >= 0 && Pod.Packages <= 8 &&
                 (!Pod.Custom || Pod.Candidates.Count + Pod.Packages > 0), T("NeedOffer"));
             Check(Pod.Cycles >= 0 && Pod.Cycles <= 100 && Pod.Cap >= 0 && Pod.Cap <= 500 &&
@@ -85,7 +93,7 @@ namespace OniStart
             foreach (var member in Crew.Concat(Pod.Candidates).Concat(Presets.Values.SelectMany(v => v)))
             {
                 Check(member.Interests.Count <= 12 && member.Good.Count <= 8 && member.Bad.Count <= 8 &&
-                    member.Levels.Values.All(v => v >= 0 && v <= 100), T("InvalidMember"));
+                    member.Levels.Values.All(v => v >= 0 && v <= MaxAttributeLevel), T("InvalidMember"));
             }
             if (Map != null) Map.Validate();
         }

@@ -147,6 +147,29 @@ namespace OniStart
             Settings.Load(file);
             var s = Settings.Copy(Settings.Active);
             Require(s.Crew.Count == 3 && s.Pod.Candidates.Count == 3, "复制配置时不应叠加默认队员");
+            Require(s.InterestLevel == 0 && !s.RandomInterestLevels, "未设置兴趣属性时应沿用游戏分配");
+            var fixedLevel = JsonConvert.DeserializeObject<Settings>(@"{""InterestLevel"":15}");
+            fixedLevel.Validate();
+            Require(!fixedLevel.RandomInterestLevels && fixedLevel.InterestLevel == 15 &&
+                fixedLevel.InterestMin == 1 && fixedLevel.InterestMax == 100, "旧配置保留固定值，随机范围默认为 1 到 100");
+            s.InterestLevel = -1;
+            Reject(s);
+            s.InterestLevel = 101;
+            Reject(s);
+            s.InterestLevel = 100;
+            s.Validate();
+            s.InterestLevel = 10;
+            s.RandomInterestLevels = true;
+            s.InterestMin = 0;
+            Reject(s);
+            s.InterestMin = 20;
+            s.InterestMax = 101;
+            Reject(s);
+            s.InterestMax = 19;
+            Reject(s);
+            s.InterestMax = 20;
+            s.Validate();
+            s.InterestMax = 35;
             s.Crew.RemoveAt(2);
             s.Crew[0].Name = "开拓者";
             s.Crew[0].Levels["Digging"] = 12;
@@ -162,6 +185,8 @@ namespace OniStart
             Require(File.Exists(file + ".bak"), "覆盖前应备份");
             Settings.Load(file);
             s = Settings.Active;
+            Require(s.InterestLevel == 10 && s.Crew[0].Levels["Digging"] == 12, "兴趣属性和个人指定值应独立保存");
+            Require(s.RandomInterestLevels && s.InterestMin == 20 && s.InterestMax == 35, "随机模式和上下限应独立保存");
             Require(s.Crew.Count == 2 && s.Pod.Candidates.Count == 3, "读取时不应叠加默认成员");
             Require(s.Presets["新星"][0].Levels["Digging"] == 12 && s.Presets["新星"][0].Name == "开拓者" &&
                 s.Crew[0].Name == "编辑中" && s.Pod.Cap == 15 && s.Advanced, "配置回读或独立预设异常");

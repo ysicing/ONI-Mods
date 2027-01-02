@@ -103,6 +103,22 @@ namespace OniStart
                 if (stats.StartingLevels.ContainsKey(level.Key)) stats.StartingLevels[level.Key] = level.Value;
             return stats;
         }
+
+        internal static void SetInterestLevel(MinionStartingStats stats, Settings settings, Member template)
+        {
+            if (!settings.RandomInterestLevels && settings.InterestLevel == 0) return;
+            if (stats.personality.model == BionicMinionConfig.MODEL) return;
+            // 共用属性只抽一次，卡片和入职都读取同一份 StartingLevels。
+            var attributes = stats.skillAptitudes.Where(a => a.Value > 0)
+                .SelectMany(a => a.Key.relevantAttributes).Select(a => a.Id).Distinct();
+            foreach (string id in attributes)
+            {
+                if (!stats.StartingLevels.ContainsKey(id) || template?.Levels.ContainsKey(id) == true) continue;
+                stats.StartingLevels[id] = settings.RandomInterestLevels
+                    ? UnityEngine.Random.Range(settings.InterestMin, settings.InterestMax + 1)
+                    : settings.InterestLevel;
+            }
+        }
     }
 
     [HarmonyPatch(typeof(CharacterSelectionController), "InitializeContainers")]
@@ -266,13 +282,13 @@ namespace OniStart
             bool starter = ___controller.IsStarterMinion;
             if (!starter && !(___controller is ImmigrantScreen)) return;
             int index = Cards.Get(___controller).IndexOf(__instance);
+            Member template = null;
             if (starter && index >= 0)
-            {
-                var template = StarterTemplates.GetValue(__instance, card => settings.Crew.ElementAtOrDefault(index) ?? new Member());
-                ___stats = Crew.Apply(___stats, template);
-            }
-            else if (settings.Pod.Custom && index >= 0 && index < settings.Pod.Candidates.Count)
-                ___stats = Crew.Apply(___stats, settings.Pod.Candidates[index]);
+                template = StarterTemplates.GetValue(__instance, card => settings.Crew.ElementAtOrDefault(index) ?? new Member());
+            else if (!starter && settings.Pod.Custom && index >= 0 && index < settings.Pod.Candidates.Count)
+                template = settings.Pod.Candidates[index];
+            if (template != null) ___stats = Crew.Apply(___stats, template);
+            Crew.SetInterestLevel(___stats, settings, template);
             applied.Add(___stats, new CardState { FromPrinter = !starter });
         }
     }

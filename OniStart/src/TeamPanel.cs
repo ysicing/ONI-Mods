@@ -111,11 +111,8 @@ namespace OniStart
                             if (specified) person.Levels.Remove(id);
                             else person.Levels[id] = 0;
                         }
-                        if (Click("−5", 60)) person.Levels[id] = Math.Max(0, value - 5);
-                        if (Click("−", 47)) person.Levels[id] = Math.Max(0, value - 1);
-                        GUILayout.Label(specified ? value.ToString() : "—", GUILayout.Width(60));
-                        if (Click("+", 47)) person.Levels[id] = Math.Min(100, value + 1);
-                        if (Click("+5", 60)) person.Levels[id] = Math.Min(100, value + 5);
+                        int? edited = AttributeButtons(value, specified ? value.ToString() : "—", 60);
+                        if (edited.HasValue) person.Levels[id] = edited.Value;
                         GUILayout.EndHorizontal();
                     }
                 }
@@ -238,11 +235,50 @@ namespace OniStart
             GUILayout.EndVertical();
         }
 
+        private int? AttributeButtons(int value, string text, int width, int min = 0, int max = Settings.MaxAttributeLevel)
+        {
+            int? edited = null;
+            if (Click("−5", 60)) edited = Math.Max(min, value - 5);
+            if (Click("−", 47)) edited = Math.Max(min, value - 1);
+            GUILayout.Label(text, GUILayout.Width(width));
+            if (Click("+", 47)) edited = Math.Min(max, value + 1);
+            if (Click("+5", 60)) edited = Math.Min(max, value + 5);
+            return edited;
+        }
+
+        private int InterestValue(string label, int value, int min, int max)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(175));
+            int edited = AttributeButtons(value, "+" + value, 100, min, max) ?? value;
+            GUILayout.EndHorizontal();
+            return edited;
+        }
+
         private void DrawSkills()
         {
             var pod = draft.Pod;
             GUILayout.BeginVertical();
             GUILayout.Space(24);
+            GUILayout.Label(T("StartersAndCandidates"), headline);
+            GUILayout.BeginHorizontal(GUILayout.Width(680));
+            GUILayout.Label(T("InterestLevel"), GUILayout.Width(175));
+            int mode = draft.RandomInterestLevels ? 2 : draft.InterestLevel == 0 ? 0 : 1;
+            mode = Tabs(mode, T("Default"), T("FixedLevel"), T("RandomRange"));
+            GUILayout.EndHorizontal();
+            draft.RandomInterestLevels = mode == 2;
+            if (draft.RandomInterestLevels)
+            {
+                draft.InterestMin = InterestValue(T("Minimum"), draft.InterestMin, 1, draft.InterestMax);
+                draft.InterestMax = InterestValue(T("Maximum"), draft.InterestMax, draft.InterestMin, Settings.MaxAttributeLevel);
+            }
+            else if (mode == 1)
+            {
+                if (draft.InterestLevel == 0) draft.InterestLevel = 10;
+                draft.InterestLevel = InterestValue("", draft.InterestLevel, 1, Settings.MaxAttributeLevel);
+            }
+            else draft.InterestLevel = 0;
+            GUILayout.Space(20);
             GUILayout.Label(T("AllDupes"), headline);
             GUILayout.BeginHorizontal();
             GUILayout.Label(T("SkillXP"), GUILayout.Width(175));
