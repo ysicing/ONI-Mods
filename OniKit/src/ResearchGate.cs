@@ -13,11 +13,9 @@ namespace OniKit
         {
             if (level == 0 || design.Group != Module.Resources) return null;
             bool late = level == 2;
+            if (design.GasPort || design.Purifier) return late ? "DirectedAirStreams" : "ImprovedGasPiping";
             switch (design.Kind)
             {
-                case Kind.PressureVent:
-                case Kind.AirPurifier:
-                case Kind.GasIntake: return late ? "DirectedAirStreams" : "ImprovedGasPiping";
                 case Kind.IndoorUnit:
                 case Kind.FloorUnit:
                 case Kind.OutdoorUnit: return late ? "HVAC" : "TemperatureModulation";
@@ -27,6 +25,7 @@ namespace OniKit
                 case Kind.GasSink:
                 case Kind.GasSource:
                 case Kind.CanisterBin: return late ? "DirectedAirStreams" : "GasPiping";
+                case Kind.AlgaeGreenhouse: return late ? "ImprovedOxygen" : "FarmingTech";
                 case Kind.WaterPurifier: return late ? "LiquidFiltering" : "LiquidPiping";
                 case Kind.LiquidSink:
                 case Kind.LiquidSource:

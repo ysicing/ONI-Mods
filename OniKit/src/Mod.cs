@@ -17,7 +17,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.6.1";
+        internal const string Version = "0.7.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -115,6 +115,7 @@ namespace OniKit
         [DynamicOption(typeof(ResourceOptions))]
         public bool Resources { get; set; } = true;
 
+        public bool ShowAllIceRecipes { get; set; }
         public UnlockMode ResearchLevel { get; set; }
         public int StockKg { get; set; } = DefaultKg;
         public int StockUnits { get; set; } = DefaultUnits;
@@ -172,6 +173,8 @@ namespace OniKit
                 return;
             }
             Current = saved;
+            var dirtTile = Assets.GetBuildingDef(KitDirtTileConfig.ID);
+            if (dirtTile != null) dirtTile.ShowInBuildMenu = saved.Work;
             foreach (var design in Design.All)
             {
                 var def = Assets.GetBuildingDef(design.Id);

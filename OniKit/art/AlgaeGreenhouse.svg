@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="192" height="256" viewBox="0 0 192 256">
+  <defs>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#cdffec"/><stop offset=".18" stop-color="#70eacb"/>
+      <stop offset=".73" stop-color="#2eab99"/><stop offset="1" stop-color="#146877"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#fff4cc"/><stop offset=".19" stop-color="#f9c978"/>
+      <stop offset=".62" stop-color="#db8050"/><stop offset="1" stop-color="#965663"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x2="0" y2="1">
+      <stop stop-color="#fff6d7"/><stop offset=".65" stop-color="#e7dfc5"/><stop offset="1" stop-color="#9d94a0"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#fffea2" stop-opacity=".89"/><stop offset="1" stop-color="#f2ff86" stop-opacity="0"/>
+    </linearGradient>
+    <g id="frond" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0Q-8-23-4-39T-7-71" fill="none" stroke="#204246" stroke-width="5.7"/>
+      <path d="M0 0Q-8-23-4-39T-7-71" fill="none" stroke="#8ecf44" stroke-width="2.6"/>
+      <g stroke="#27403d" stroke-width="2.4">
+        <path d="M-5-58Q-26-66-13-93Q6-76-5-58Z" fill="#c0ef4e"/>
+        <path d="M-4-42Q-5-65 19-67Q17-46-4-42Z" fill="#8fe639"/>
+        <path d="M-6-25Q-26-25-32-54Q-12-52-6-25Z" fill="#9cda30"/>
+        <path d="M-5-13Q-2-36 19-34Q19-14-5-13Z" fill="#59b746"/>
+      </g>
+      <path d="M-6-52-11-79M-4-42 10-58M-5-23-23-43M-4-12 10-27" fill="none" stroke="#e4fc8a" stroke-width="2.4"/>
+    </g>
+    <g id="side" stroke="#302336" stroke-width="3.2" stroke-linejoin="round">
+      <path d="M33 202H14V90Q14 78 30 78" fill="none" stroke-width="14"/>
+      <path d="M33 202H14V90Q14 78 30 78" fill="none" stroke="#b66846" stroke-width="8"/>
+      <path d="M12 181V91Q12 76 29 77" fill="none" stroke="#ffcd7a" stroke-width="2.4"/>
+      <path d="M6 109H22V123H6ZM6 161H22V175H6Z" fill="url(#porcelain)"/>
+      <path d="M32 92 19 85V70L32 62M32 211 19 215V188L32 183" fill="url(#metal)"/>
+      <path d="M15 241H53V253H12Z" fill="#625067"/>
+    </g>
+    <g id="bolt" stroke="#372738" stroke-width="2">
+      <circle r="4.3" fill="#fdd785"/><path d="M-2 2 2-2"/>
+    </g>
+    <g id="tank" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#side"/><use xlink:href="#side" transform="translate(192 0) scale(-1 1)"/>
+      <g stroke="#302336" stroke-width="4">
+        <path d="M57 34 68 14H124L135 34Z" fill="#70617b"/>
+        <rect x="72" y="4" width="48" height="18" rx="5" fill="url(#porcelain)"/>
+        <path d="M80 10H112M80 16H112" stroke-width="3"/>
+        <rect x="26" y="34" width="140" height="181" rx="32" fill="#446571"/>
+        <rect x="31" y="41" width="130" height="160" rx="26" fill="url(#glass)" stroke-width="2.8"/>
+        <path d="M37 75Q51 42 77 49T154 59" fill="none" stroke="#d9fff3" stroke-width="3"/>
+        <path d="M33 137Q54 138 70 169Q85 142 106 166Q133 122 159 140V191H33Z" fill="#227f69" stroke="none"/>
+        <use xlink:href="#frond" transform="translate(128 180) rotate(18) scale(.82)"/>
+        <use xlink:href="#frond" transform="translate(68 185) rotate(-14) scale(.85)"/>
+        <use xlink:href="#frond" transform="translate(99 183) rotate(5) scale(1.23)"/>
+        <path d="M33 176Q49 159 69 174Q88 163 108 176Q124 153 159 169V195H33Z" fill="#416d4a" stroke-width="2"/>
+        <path d="M29 181Q92 190 163 181L177 199V237Q177 245 169 245H23Q15 245 15 237V199Z" fill="url(#porcelain)"/>
+        <path d="M16 202Q95 212 176 202L175 193Q96 201 17 193Z" fill="url(#metal)" stroke-width="2.7"/>
+        <path d="M17 234H175V242H17Z" fill="#85717a" stroke-width="2.7"/>
+        <path d="M42 56 32 43Q57 23 96 23T160 43L150 56Q96 45 42 56Z" fill="url(#porcelain)"/>
+        <path d="M26 43Q44 30 96 30T166 43V51Q95 37 26 51Z" fill="url(#metal)" stroke-width="2.8"/>
+        <path d="M55 53Q96 47 137 53L131 62H61Z" fill="#72636c" stroke-width="2.5"/>
+        <rect x="62" y="201" width="68" height="39" rx="9" fill="#58475d" stroke-width="3"/>
+        <rect x="71" y="209" width="50" height="20" rx="5" fill="#2b374a" stroke-width="2.3"/>
+        <path d="M79 219H113" stroke="#8f9e91" stroke-width="4"/>
+        <circle cx="40" cy="221" r="10" fill="#6fc2d6" stroke-width="3"/>
+        <circle cx="152" cy="221" r="10" fill="#aca355" stroke-width="3"/>
+        <path d="M36 221H44M148 221H156" stroke-width="3"/>
+      </g>
+      <path d="M48 65Q37 82 40 113M40 121V137M149 75V127" fill="none" stroke="#e3fff5" stroke-width="5" opacity=".72"/>
+      <path d="M50 76 48 97M155 100V123" fill="none" stroke="#effff9" stroke-width="2.5" opacity=".7"/>
+      <use xlink:href="#bolt" x="45" y="42"/><use xlink:href="#bolt" x="147" y="42"/>
+      <use xlink:href="#bolt" x="25" y="197"/><use xlink:href="#bolt" x="167" y="197"/>
+    </g>
+    <g id="lamp">
+      <path d="M60 59H132L158 164H35Z" fill="url(#beam)"/>
+      <path d="M60 54Q96 49 132 54L129 60H63Z" fill="#ffffcb"/>
+      <path d="M78 219H114" stroke="#ffe996" stroke-linecap="round" stroke-width="5"/>
+    </g>
+    <g id="bubble">
+      <circle r="4" fill="#aefff1" fill-opacity=".45" stroke="#eafff4" stroke-width="1.5"/>
+      <circle cx="-1" cy="-1" r="1.2" fill="white"/>
+    </g>
+  </defs>
+  <use xlink:href="#tank"/><use xlink:href="#lamp"/>
+  <use xlink:href="#bubble" x="62" y="88"/><use xlink:href="#bubble" x="130" y="111"/>
+</svg>

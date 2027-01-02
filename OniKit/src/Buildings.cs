@@ -13,7 +13,9 @@ namespace OniKit
         GasSink, LiquidSink, RailSink, Bin,
         Ceiling, Sconce, Lamp, Night, Grow, GlowTile, Frame, Statue, Wall, Mood,
         Medicine, Wardrobe, BottleBin, CanisterBin, Display, Lumber, Heater, HydroBattery,
-        PressureVent, GasIntake, IndoorUnit, OutdoorUnit, FloorUnit, AirPurifier, WaterPurifier
+        PressureVent, GasIntake, IndoorUnit, OutdoorUnit, FloorUnit, AirPurifier, WaterPurifier,
+        AlgaeGreenhouse,
+        CarbonPurifier, ChlorinePurifier, OxygenPurifier, NaturalGasPurifier, HydrogenPurifier
     }
 
     internal sealed class Design
@@ -21,6 +23,7 @@ namespace OniKit
         internal readonly Kind Kind;
         internal readonly string Category, Relative, Animation, Icon;
         internal readonly int Width, Height;
+        internal readonly SimHashes InputGas = SimHashes.Vacuum, Product = SimHashes.Vacuum;
         internal readonly BuildLocationRule Placement;
         internal string Id => "OniKit" + Kind;
         internal Module Group => (Kind >= Kind.Ceiling && Kind <= Kind.Mood) || Kind == Kind.Display ? Module.Art : Module.Resources;
@@ -30,8 +33,10 @@ namespace OniKit
         internal bool GasPort => Kind == Kind.PressureVent || Kind == Kind.GasIntake;
         internal bool Indoor => Kind == Kind.IndoorUnit || Kind == Kind.FloorUnit;
         internal bool SplitUnit => Indoor || Kind == Kind.OutdoorUnit;
-        private bool Dedicated => GasPort || SplitUnit || Kind == Kind.AirPurifier ||
-            Kind == Kind.WaterPurifier || Kind == Kind.HydroBattery;
+        internal bool Purifier => InputGas != SimHashes.Vacuum;
+        internal bool GasConverter => Purifier && Kind != Kind.AirPurifier;
+        private bool Dedicated => GasPort || SplitUnit || Purifier ||
+            Kind == Kind.WaterPurifier || Kind == Kind.HydroBattery || Kind == Kind.AlgaeGreenhouse;
         internal bool HasControls => !Inventory && !Dedicated && Kind != Kind.Heater && Kind != Kind.Display;
         internal bool SelectStock => Inventory && Kind != Kind.Lumber;
         internal string Hint => Kind == Kind.Power ? "PowerHint" : Source ? "SourceHint" :
@@ -59,6 +64,12 @@ namespace OniKit
             Width = width;
             Height = height;
             Placement = rule;
+        }
+
+        private Design(Kind kind, SimHashes gas, SimHashes product) : this(kind, "HVAC", "GasPump", 2)
+        {
+            InputGas = gas;
+            Product = product;
         }
 
         internal static readonly Design[] All =
@@ -100,8 +111,14 @@ namespace OniKit
             new Design(Kind.IndoorUnit, "Utilities", "SpaceHeater", 1, BuildLocationRule.Anywhere, 2),
             new Design(Kind.OutdoorUnit, "Utilities", "SpaceHeater", 2, BuildLocationRule.OnFloor, 2),
             new Design(Kind.FloorUnit, "Utilities", "SpaceHeater", 3),
-            new Design(Kind.AirPurifier, "HVAC", "GasPump", 2),
-            new Design(Kind.WaterPurifier, "Plumbing", "LiquidFilter", 2, width: 2)
+            new Design(Kind.AirPurifier, SimHashes.ContaminatedOxygen, SimHashes.Oxygen),
+            new Design(Kind.WaterPurifier, "Plumbing", "LiquidFilter", 2, width: 2),
+            new Design(Kind.AlgaeGreenhouse, "Oxygen", "AlgaeHabitat", 4, width: 3),
+            new Design(Kind.CarbonPurifier, SimHashes.CarbonDioxide, SimHashes.Carbon),
+            new Design(Kind.ChlorinePurifier, SimHashes.ChlorineGas, SimHashes.BleachStone),
+            new Design(Kind.OxygenPurifier, SimHashes.Oxygen, SimHashes.OxyRock),
+            new Design(Kind.NaturalGasPurifier, SimHashes.Methane, SimHashes.Fertilizer),
+            new Design(Kind.HydrogenPurifier, SimHashes.Hydrogen, SimHashes.Water)
         };
 
         internal static Design For(Kind kind) => All[(int)kind];
@@ -109,6 +126,7 @@ namespace OniKit
         internal static void Localize()
         {
             NativeSettings.Localize();
+            KitDirtTileConfig.Localize();
             foreach (var design in All)
             {
                 string prefix = "STRINGS.BUILDINGS.PREFABS." + design.Id.ToUpperInvariant();
@@ -122,9 +140,14 @@ namespace OniKit
     [HarmonyPatch(typeof(PlanBuildingToggle), nameof(PlanBuildingToggle.Config))]
     internal static class PlanIcon
     {
-        private static void Postfix(BuildingDef def, Image ___buildingIcon)
+        private static void Postfix(BuildingDef def, Image ___buildingIcon, ref Sprite ___sprite)
         {
             if (___buildingIcon == null || def.BuildingComplete == null) return;
+            if (def.PrefabID == KitDirtTileConfig.ID)
+            {
+                ___sprite = KitDirtTileConfig.Icon;
+                return;
+            }
             if (!def.PrefabID.StartsWith("OniKit", StringComparison.Ordinal)) return;
             // 网格视图的第二行名称会占用图标下沿。固定锚点，切换分类时不会反复上移。
             var rect = ___buildingIcon.rectTransform;
@@ -140,6 +163,9 @@ namespace OniKit
         {
             Design.Localize();
             Ready = true;
+            string tiles = TUNING.BUILDINGS.PLANSUBCATEGORYSORTING[TileConfig.ID];
+            TUNING.BUILDINGS.PLANSUBCATEGORYSORTING[KitDirtTileConfig.ID] = tiles;
+            ModUtil.AddBuildingToPlanScreen("Base", KitDirtTileConfig.ID, tiles, TileConfig.ID);
             foreach (var d in Design.All)
             {
                 if (!TUNING.BUILDINGS.PLANSUBCATEGORYSORTING.TryGetValue(d.Relative, out var sub))
@@ -150,6 +176,28 @@ namespace OniKit
         }
     }
 
+    // 原版根据端口列出必接水管。这两种建筑可以只靠瓶装水运行。
+    [HarmonyPatch(typeof(Building), nameof(Building.CollectRequirementDescriptors))]
+    internal static class SupplyRequirement
+    {
+        private static readonly string StationId = Design.For(Kind.HydroBattery).Id;
+        private static readonly string GreenhouseId = Design.For(Kind.AlgaeGreenhouse).Id;
+
+        private static void Postfix(BuildingDef def, List<Descriptor> descs)
+        {
+            if (def.PrefabID == GreenhouseId)
+            {
+                descs.RemoveAll(d => d.text == (string)STRINGS.UI.BUILDINGEFFECTS.REQUIRESLIQUIDINPUT ||
+                    d.text == (string)STRINGS.UI.BUILDINGEFFECTS.REQUIRESLIQUIDOUTPUT);
+                return;
+            }
+            if (def.PrefabID != StationId) return;
+            int index = descs.FindLastIndex(d => d.text == (string)STRINGS.UI.BUILDINGEFFECTS.REQUIRESLIQUIDINPUT);
+            if (index >= 0)
+                descs[index] = new Descriptor(T("HydroWater"), T("HydroSupply"), Descriptor.DescriptorType.Requirement, false);
+        }
+    }
+
     // 游戏按类型发现建筑。只使用已加载的动画引用，每一项分别注册独立的建筑与存档 ID。
     public abstract class KitConfig : IBuildingConfig
     {
@@ -157,16 +205,17 @@ namespace OniKit
         protected KitConfig(Kind kind) { design = Design.For(kind); }
 
         // 过热温度为基础摄氏度，材料修正交给原版 Overheatable。旧设备沿用原配方。
-        private static (float kg, float seconds, bool refined, float overheat) Construction(Kind kind)
+        private static (float kg, float seconds, bool refined, float overheat) Construction(Design design)
         {
-            switch (kind)
+            if (design.Purifier) return (100, 15, false, 75);
+            switch (design.Kind)
             {
                 case Kind.PressureVent: return (100, 15, true, 0);
                 case Kind.GasIntake:
                 case Kind.IndoorUnit: return (100, 20, false, 75);
                 case Kind.FloorUnit: return (150, 30, false, 75);
                 case Kind.OutdoorUnit: return (200, 30, true, 125);
-                case Kind.AirPurifier: return (100, 15, false, 75);
+                case Kind.AlgaeGreenhouse:
                 case Kind.WaterPurifier: return (200, 30, false, 75);
                 default: return (50, 5, false, 0);
             }
@@ -175,7 +224,7 @@ namespace OniKit
         public override BuildingDef CreateBuildingDef()
         {
             var d = design;
-            var cost = Construction(d.Kind);
+            var cost = Construction(d);
             var materials = cost.refined ? TUNING.MATERIALS.REFINED_METALS : TUNING.MATERIALS.RAW_METALS;
             var def = BuildingTemplates.CreateBuildingDef(d.Id, d.Width, d.Height, d.Animation,
                 50, cost.seconds, new[] { cost.kg }, materials, 1600f, d.Placement,
@@ -190,6 +239,12 @@ namespace OniKit
             if (d.Light || d.Group == Module.Resources)
                 def.LogicInputPorts = LogicOperationalController.CreateSingleInputPortList(
                     d.Kind == Kind.WaterPurifier ? new CellOffset(1, 0) : CellOffset.none);
+            if (d.Purifier)
+            {
+                def.RequiresPowerInput = true;
+                def.PowerInputOffset = CellOffset.none;
+                def.EnergyConsumptionWhenActive = d.GasConverter ? 0f : AirPurifier.LowWatts;
+            }
             switch (d.Kind)
             {
                 case Kind.WaterPurifier:
@@ -216,11 +271,9 @@ namespace OniKit
                     break;
                 case Kind.IndoorUnit:
                 case Kind.FloorUnit:
-                case Kind.AirPurifier:
                     def.RequiresPowerInput = true;
                     def.PowerInputOffset = CellOffset.none;
-                    def.EnergyConsumptionWhenActive = d.Kind == Kind.AirPurifier ? AirPurifier.LowWatts :
-                        d.Kind == Kind.FloorUnit ? 360f : 240f;
+                    def.EnergyConsumptionWhenActive = d.Kind == Kind.FloorUnit ? 360f : 240f;
                     break;
                 case Kind.Power:
                     def.RequiresPowerOutput = true;
@@ -257,13 +310,11 @@ namespace OniKit
 
         public override void ConfigureBuildingTemplate(GameObject go, Tag prefab_tag)
         {
+            // 可选供电设备不能因缺电被原版停机。
+            if (design.GasConverter || design.Kind == Kind.PressureVent || design.Kind == Kind.WaterPurifier)
+                go.AddOrGet<NonEssentialEnergyConsumer>();
             switch (design.Kind)
             {
-                case Kind.PressureVent:
-                case Kind.WaterPurifier:
-                    // 普通排气和原液直通不依赖电网，按实际工况判断是否需要供电。
-                    go.AddOrGet<NonEssentialEnergyConsumer>();
-                    break;
                 case Kind.Feeder: new CreatureFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
                 case Kind.Fish: new FishFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
                 case Kind.Display:
@@ -300,12 +351,17 @@ namespace OniKit
                 GasPort.Configure(go, design.Kind == Kind.GasIntake);
                 return;
             }
-            if (design.Kind == Kind.AirPurifier)
+            if (design.Purifier)
             {
-                go.AddOrGet<EnergyConsumer>();
-                go.AddOrGet<CopyBuildingSettings>();
+                if (design.GasConverter)
+                    go.GetComponent<RequireInputs>().RequiresPower = false;
+                else
+                {
+                    go.AddOrGet<EnergyConsumer>();
+                    go.AddOrGet<CopyBuildingSettings>();
+                }
                 go.AddOrGet<RangeVisualizer>();
-                go.AddOrGet<AirPurifier>();
+                go.AddOrGet<AirPurifier>().Model = design.Kind;
                 return;
             }
             if (design.SplitUnit)
@@ -349,6 +405,11 @@ namespace OniKit
     public sealed class PressureVentConfig : KitConfig { public PressureVentConfig() : base(Kind.PressureVent) { } }
     public sealed class GasIntakeConfig : KitConfig { public GasIntakeConfig() : base(Kind.GasIntake) { } }
     public sealed class AirPurifierConfig : KitConfig { public AirPurifierConfig() : base(Kind.AirPurifier) { } }
+    public sealed class CarbonPurifierConfig : KitConfig { public CarbonPurifierConfig() : base(Kind.CarbonPurifier) { } }
+    public sealed class ChlorinePurifierConfig : KitConfig { public ChlorinePurifierConfig() : base(Kind.ChlorinePurifier) { } }
+    public sealed class OxygenPurifierConfig : KitConfig { public OxygenPurifierConfig() : base(Kind.OxygenPurifier) { } }
+    public sealed class NaturalGasPurifierConfig : KitConfig { public NaturalGasPurifierConfig() : base(Kind.NaturalGasPurifier) { } }
+    public sealed class HydrogenPurifierConfig : KitConfig { public HydrogenPurifierConfig() : base(Kind.HydrogenPurifier) { } }
     public sealed class KitWaterPurifierConfig : KitConfig
     {
         public KitWaterPurifierConfig() : base(Kind.WaterPurifier) { }

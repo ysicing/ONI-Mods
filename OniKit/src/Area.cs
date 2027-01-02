@@ -160,9 +160,11 @@ namespace OniKit
                 case Tool.Climate: return Grid.Mass[cell] > 0 && Mathf.Abs(Grid.Temperature[cell] - s.Kelvin) > 0.1f;
                 case Tool.WaterLock:
                 case Tool.Fill:
+                case Tool.DirtFill:
                 case Tool.Habitat:
                     return s.Creative && !Grid.Solid[cell] && (e.IsVacuum || e.IsGas) &&
-                        Grid.Objects[cell, (int)ObjectLayer.Pickupables] == null;
+                        Grid.Objects[cell, (int)ObjectLayer.Pickupables] == null &&
+                        (s.Tool != Tool.DirtFill || Grid.Objects[cell, (int)ObjectLayer.Plants] == null);
                 default: return false;
             }
         }
@@ -220,6 +222,9 @@ namespace OniKit
                     break;
                 case Tool.Sterilize:
                     SimMessages.ModifyDiseaseOnCell(cell, Grid.DiseaseIdx[cell], -Grid.DiseaseCount[cell]);
+                    break;
+                case Tool.DirtFill:
+                    DirtTile.Place(cell, s.Kelvin);
                     break;
                 case Tool.WaterLock:
                 case Tool.Fill:

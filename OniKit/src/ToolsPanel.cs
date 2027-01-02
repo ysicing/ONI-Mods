@@ -117,6 +117,12 @@ namespace OniKit
             if (selection.BlackHole || (selection.Capsule && selection.Captures && !selection.Sphere))
                 selection.Output = Delivery.Gather;
             massInput = "";
+            if (tool == Tool.DirtFill)
+            {
+                selection.Creative = true;
+                SetPage(Page.Draw);
+                return;
+            }
             if (tool == Tool.WaterLock) selection.Kg = 1;
             if (tool == Tool.Fill) { selection.Kg = 1000; selection.Material = SimHashes.Granite; }
             // 需要明确选择创造模式或指定温度时才先显示参数。

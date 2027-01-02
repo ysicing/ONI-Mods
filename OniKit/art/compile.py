@@ -234,6 +234,30 @@ def hydro_battery(model):
     return sprites, states, bounds
 
 
+def algae_greenhouse(model):
+    bounds = (600, 800)
+    tank = '<use xlink:href="#tank"/>'
+    lamp = '<use xlink:href="#lamp"/>'
+    icon = "".join(ET.tostring(child, encoding="unicode") for child in model if not child.tag.endswith("defs"))
+    sprites = {"ui": (icon, 138, 184), "place": (f'<g opacity=".6">{tank}</g>', *bounds),
+               "tank": (tank, *bounds), "lamp": (lamp, *bounds)}
+    states = {"ui": [["ui"]], "place": [["place"]], "off": [["tank"]], "idle": [["tank"]],
+              "on": [["lamp", "tank"]], "working": []}
+    for frame in range(12):
+        name = f"bubbles{frame}"
+        bubbles = ['<path d="M78 219H87L93 213L99 225L105 219H114" fill="none" '
+                   'stroke="#9dffab" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>']
+        for x, delay in ((51, 0), (61, 7), (84, 3), (120, 9), (138, 5), (144, 1)):
+            step = (frame + delay) % 12
+            alpha = min(1, step / 2, (12 - step) / 3)
+            dx = (0, 2, 3, 1, -2, -3)[step % 6]
+            bubbles.append(f'<use xlink:href="#bubble" opacity="{alpha}" '
+                           f'transform="translate({x + dx} {161 - step * 8}) scale({.6 + step * .06})"/>')
+        sprites[name] = ("".join(bubbles), *bounds)
+        states["working"].append([name, "lamp", "tank"])
+    return sprites, states, bounds
+
+
 def vent_frame(sprites, frame, color, bounds):
     # 四股气流错开喷出。沿弧线移动短线段，越靠近末端越淡。
     trails = []
@@ -257,9 +281,18 @@ def vent_frame(sprites, frame, color, bounds):
     return [wind, name, "body"]
 
 
+CONVERTERS = {
+    "CarbonPurifier": "#798498", "ChlorinePurifier": "#a5df59", "OxygenPurifier": "#48c2eb",
+    "NaturalGasPurifier": "#f29e4d", "HydrogenPurifier": "#ef88bb",
+}
+
+
 def appliance_art(kind, width, height):
     bounds = (200 * width, 200 * height)
     shell = f'<use xlink:href="#{kind}"/>'
+
+    if kind in CONVERTERS:
+        shell = f'<use xlink:href="#gasConverter" color="{CONVERTERS[kind]}"/>' + shell
 
     def draw(frame, color, speed=1):
         angle = (frame * 15) % 90
@@ -270,6 +303,15 @@ def appliance_art(kind, width, height):
         if kind == "GasIntake":
             return (f'<use xlink:href="#rotor" transform="translate(32 32) scale(.5) rotate({angle})"/>'
                     f'<use xlink:href="#arrow" color="{color}" transform="translate(32 {32 + offset * 2}) rotate(180)"/>')
+        if kind in CONVERTERS:
+            if color == "#66606b":
+                return ""
+            # 普通档亮一段，强劲档亮三段，气流向机顶格栅收拢。
+            bars = "".join(f"M{20 + i * 9} 81h6" for i in range(2 * speed - 1))
+            flow = "".join(f"M{32 + i * 8} {1 + (frame + abs(i)) % 6}l{-2 * i} 6"
+                           for i in range(-speed, speed + 1))
+            return (f'<g stroke="{color}" stroke-linecap="round" fill="none">'
+                    f'<path d="{bars}" stroke-width="3.2"/><path d="{flow}" stroke-width="2.6"/></g>')
         if kind in ("AirPurifier", "WaterPurifier") and color == "#66606b":
             return ""
         if kind == "WaterPurifier":
@@ -309,6 +351,8 @@ def appliance_art(kind, width, height):
         sequences["heating"] = "#ff9457"
     if kind == "AirPurifier":
         sequences = {"working": "#81ffc0", "medium": "#73eaff", "high": "#b4c4ff"}
+    if kind in CONVERTERS:
+        sequences = {"working": "#86ffb0", "high": "#ffdb66"}
     for speed, (action, tint) in enumerate(sequences.items(), 1):
         if kind == "PressureVent":
             states[action] = [vent_frame(sprites, i, tint, bounds) for i in range(12)]
@@ -333,17 +377,22 @@ def compile_art(output):
                      for filename in ("buildings.svg", "models.svg"))
     defs = ''.join(ET.tostring(root.find("{*}defs"), encoding="unicode") for root in (sheet, models))
     resources = json.loads((Path(__file__).with_name("resources") / "sprites.json").read_text())
-    hydro = ET.parse(Path(__file__).with_name("HydroBattery.svg")).getroot()
+    standalone = {"HydroBattery": hydro_battery, "AlgaeGreenhouse": algae_greenhouse}
     appliances = {"PressureVent": (1, 1), "GasIntake": (1, 1), "IndoorUnit": (2, 1),
                   "FloorUnit": (1, 3), "OutdoorUnit": (2, 2), "AirPurifier": (1, 2), "WaterPurifier": (2, 2)}
+    appliances.update({kind: (1, 2) for kind in CONVERTERS})
     appliance_defs = ET.parse(Path(__file__).with_name("Ventilation.svg")).getroot().find("{*}defs")
     icons = {icon.get("id"): icon for icon in sheet.findall("{*}svg")}
-    for kind in sorted(icons.keys() | resources.keys() | appliances.keys() | {"HydroBattery"}):
+    for kind in sorted(icons.keys() | resources.keys() | appliances.keys() | standalone.keys()):
         name = "onikit_" + kind.lower()
+        symbols = defs
         if kind in appliances:
             sprites, states, bounds = appliance_art(kind, *appliances[kind])
-        elif kind == "HydroBattery":
-            sprites, states, bounds = hydro_battery(hydro)
+            symbols = ET.tostring(appliance_defs, encoding="unicode")
+        elif kind in standalone:
+            model = ET.parse(Path(__file__).with_name(kind + ".svg")).getroot()
+            sprites, states, bounds = standalone[kind](model)
+            symbols = ET.tostring(model.find("{*}defs"), encoding="unicode")
         elif kind in resources:
             sprites, states, bounds = resource_art(kind, resources[kind])
         else:
@@ -353,12 +402,9 @@ def compile_art(output):
             sprites, states, bounds = assemble(icons[kind], model)
         columns = 6 if len(sprites) > 12 else 3
         rows = (len(sprites) + columns - 1) // columns
-        # 双罐两组独立仪表有 22 帧，单帧 320 px 可使整张图集保持在 2048 px 内。
-        density = 2 if kind == "HydroBattery" else 4
+        # 大型建筑的仪表和气泡分帧存储，单帧最高 320 px，整张图集保持在 2048 px 内。
+        density = 2 if kind in standalone else 4
         w, h = (n * density // 5 + 4 for n in bounds)
-        symbols = ET.tostring(hydro.find("{*}defs"), encoding="unicode") if kind == "HydroBattery" else defs
-        if kind in appliances:
-            symbols = ET.tostring(appliance_defs, encoding="unicode")
         parts = [f'<svg xmlns="{namespace}" xmlns:xlink="http://www.w3.org/1999/xlink" width="{columns*w}" height="{rows*h}">', symbols]
         for i, (art, _, _) in enumerate(sprites.values()):
             x, y = (i % columns) * w + 2, (i // columns) * h + 2

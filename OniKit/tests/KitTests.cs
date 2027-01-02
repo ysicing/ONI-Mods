@@ -38,8 +38,10 @@ namespace OniKit
                     typeof(AirMode), typeof(PortMode), typeof(FanSpeed) })
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
                 foreach (var design in Design.All) Check(table.ContainsKey(design.Hint), lang + " " + design.Hint);
-                foreach (var key in new[] { "WaterTooCold", "WaterTooHot", "WaterTemperatureHint", "WaterNoPower",
-                    "WaterThrough", "AirOverheated", "HydroWaiting" })
+                foreach (var key in new[] { "DirtTile", "DirtTileDesc", "DirtTileEffect", "ShowAllIceRecipes",
+                    "AutoEject", "AutoEjectHint", "PurifierBoost", "WaterTooCold", "WaterTooHot", "WaterTemperatureHint", "WaterNoPower",
+                    "WaterThrough", "AirOverheated", "HydroWaiting", "AlgaeSeed", "AlgaeCarbon", "AlgaePressure",
+                    "AlgaeGrowing" })
                     Check(table.ContainsKey(key), lang + " " + key);
                 Check(!table["WaterPurifierHint"].Contains("∶"), lang + " unsupported ratio glyph");
                 foreach (var tool in CapsuleArt.Tools)
@@ -115,10 +117,16 @@ namespace OniKit
             if (d.GasPort)
                 Check(frames["working_loop"].SequenceEqual(frames["working"]) && frames.ContainsKey("closed"),
                     "native gas controller animations " + d.Id);
+            if (d.GasConverter)
+                Check(frames["working"].Distinct().Count() >= 5 && frames["high"].Distinct().Count() >= 5 &&
+                    !frames["working"].SequenceEqual(frames["high"]), "automatic boost animations " + d.Id);
             if (d.Kind == Kind.AirPurifier)
                 Check(frames["medium"].Distinct().Count() >= 5 && frames["high"].Distinct().Count() >= 5 &&
                     !frames["working"].SequenceEqual(frames["medium"]) && !frames["medium"].SequenceEqual(frames["high"]),
                     "distinct fan speed animations");
+            if (d.Kind == Kind.AlgaeGreenhouse)
+                Check(frames["working"].Except(frames["on"]).Count() == 12 &&
+                    frames["on"].Except(frames["off"]).Count() == 1, "bubbles only when cultivating, light when powered");
             if (d.SplitUnit)
                 Check(frames["heating"].Distinct().Count() >= 5 && !frames["heating"].SequenceEqual(frames["working"]),
                     "distinct heating and cooling animations " + d.Id);
@@ -157,13 +165,15 @@ namespace OniKit
             draft.Capture = draft.Work = draft.Art = draft.Capsules = false;
             draft.ResearchLevel = UnlockMode.Basic;
             draft.StockKg = Modules.MaxKg;
+            Check(!draft.ShowAllIceRecipes, "older settings hide undiscovered ice recipes");
+            draft.ShowAllIceRecipes = true;
             draft.StockUnits = 1;
             Check(!draft.AnyEnabled && Modules.Current.AnyEnabled && File.ReadAllText(settings) == old,
                 "cancel must leave active modules and saved stock untouched");
             File.WriteAllText(settings, JsonConvert.SerializeObject(draft));
             Modules.Load(settings, legacy);
             Check(!Modules.Current.AnyEnabled && Modules.Current.ResearchLevel == UnlockMode.Basic &&
-                Modules.Current.StockKg == Modules.MaxKg && Modules.Current.StockUnits == 1,
+                Modules.Current.StockKg == Modules.MaxKg && Modules.Current.StockUnits == 1 && Modules.Current.ShowAllIceRecipes,
                 "newer PLib settings must win over the legacy file");
             var disabled = JsonConvert.DeserializeObject<Modules>(
                 "{\"Capture\":false,\"Work\":false,\"Resources\":false,\"Art\":false}");
@@ -262,7 +272,66 @@ namespace OniKit
                 AirPurifier.GermsToRemove(FanSpeed.FanHigh, int.MaxValue) == 1073741824 &&
                 AirPurifier.GermsToRemove(FanSpeed.FanLow, 1) == 1 &&
                 AirPurifier.GermsToRemove(FanSpeed.FanHigh, 0) == 0, "airborne germ reduction");
-            Console.WriteLine("Air purifier registration, three fan speeds and germ removal limits passed");
+            Check(!design.GasConverter && design.InputGas == SimHashes.ContaminatedOxygen &&
+                design.Product == SimHashes.Oxygen && AirPurifier.Watts(FanSpeed.FanLow, false) == 30,
+                "original purifier still needs power");
+            Check(AirPurifier.Rate(FanSpeed.FanLow) == .25f && AirPurifier.Watts(FanSpeed.FanLow, true) == 0 &&
+                AirPurifier.Rate(FanSpeed.FanHigh) == 1 && AirPurifier.Watts(FanSpeed.FanHigh, true) == 120,
+                "passive and powered treatment");
+            var conversions = new[]
+            {
+                (Kind.CarbonPurifier, SimHashes.CarbonDioxide, SimHashes.Carbon),
+                (Kind.ChlorinePurifier, SimHashes.ChlorineGas, SimHashes.BleachStone),
+                (Kind.OxygenPurifier, SimHashes.Oxygen, SimHashes.OxyRock),
+                (Kind.NaturalGasPurifier, SimHashes.Methane, SimHashes.Fertilizer),
+                (Kind.HydrogenPurifier, SimHashes.Hydrogen, SimHashes.Water)
+            };
+            foreach (var conversion in conversions)
+            {
+                var (kind, gas, product) = conversion;
+                var d = Design.For(kind);
+                Check(d.GasConverter && !d.HasControls && d.InputGas == gas && d.Product == product &&
+                    d.Category == "HVAC" && d.Width == 1 && d.Height == 2, "gas conversion " + d.Id);
+                Check(ResearchGate.Requirement(d, 1) == "ImprovedGasPiping" &&
+                    ResearchGate.Requirement(d, 2) == "DirectedAirStreams", "gas research " + d.Id);
+            }
+            Console.WriteLine("Air purifier fan speeds, disinfection and five automatic gas conversions passed");
+        }
+
+        private static void Greenhouse()
+        {
+            var design = Design.For(Kind.AlgaeGreenhouse);
+            Check((int)Kind.WaterPurifier == 38 && design.Id == "OniKitAlgaeGreenhouse" && design.Category == "Oxygen" &&
+                design.Width == 3 && design.Height == 4 && design.Placement == BuildLocationRule.OnFloor &&
+                !design.HasControls, "greenhouse in native oxygen menu");
+            Check(ResearchGate.Requirement(design, 0) == null && ResearchGate.Requirement(design, 1) == "FarmingTech" &&
+                ResearchGate.Requirement(design, 2) == "ImprovedOxygen", "greenhouse research");
+            float input = AlgaeGreenhouse.AlgaeIn + AlgaeGreenhouse.WaterIn + AlgaeGreenhouse.CarbonIn;
+            float output = AlgaeGreenhouse.AlgaeOut + AlgaeGreenhouse.OxygenOut + AlgaeGreenhouse.WasteOut;
+            Check(Math.Abs(input - output) < .000001f && Math.Abs(input - .45f) < .000001f &&
+                Math.Abs(AlgaeGreenhouse.AlgaeOut - AlgaeGreenhouse.AlgaeIn - .02f) < .000001f,
+                "conserve mass including polluted water and net algae");
+            Check(AlgaeGreenhouse.GrowthState(.18f, .12f, .15f, 9.8f, 1.75f) == "AlgaeGrowing" &&
+                AlgaeGreenhouse.GrowthState(.179f, .12f, .15f, 0, 0) == "AlgaeSeed" &&
+                AlgaeGreenhouse.GrowthState(.18f, .119f, .15f, 0, 0) == "WaterWaiting" &&
+                AlgaeGreenhouse.GrowthState(.18f, .12f, .149f, 0, 0) == "AlgaeCarbon", "one second input thresholds");
+            Check(!AlgaeGreenhouse.WasteFull(9.8f) && AlgaeGreenhouse.WasteFull(9.95f),
+                "bottle partial waste after disconnect if another batch cannot fit");
+            Check(AlgaeGreenhouse.GrowthState(1, 1, 1, 9.81f, 0) == "WasteBlocked" &&
+                AlgaeGreenhouse.GrowthState(1, 1, 1, 0, 1.76f) == "AlgaePressure", "reserve space for both outputs");
+        }
+
+        private static void IceMaker()
+        {
+            Check(IceRecipes.Target(253.15f, 265.65f) == 253.15f &&
+                IceRecipes.Target(253.15f, 190.65f) == 180.65f, "keep the normal target or cool 10 K below freezing");
+            var salt = IceRecipes.Split(10, 101, .77f);
+            Check(Math.Abs(salt.mainMass - 2.3f) < .00001f && Math.Abs(salt.extraMass - 7.7f) < .00001f &&
+                salt.mainGerms == 24 && salt.extraGerms == 77, "brine and ice retain all mass and germs");
+            var milk = IceRecipes.Split(10, 101, 0);
+            Check(milk.mainMass == 10 && milk.mainGerms == 101 && milk.extraMass == 0 && milk.extraGerms == 0,
+                "single-product ice keeps the full batch");
+            Console.WriteLine("Ice maker temperature limits, split yields and germ conservation passed");
         }
 
         private static void WaterPurifier()
@@ -352,6 +421,8 @@ namespace OniKit
             GasModes();
             Purifier();
             WaterPurifier();
+            Greenhouse();
+            IceMaker();
             Check(Selection.SafeSize(64, 32) && !Selection.SafeSize(65, 32) &&
                 !Selection.SafeSize(int.MaxValue, int.MaxValue) && !Selection.SafeSize(0, 1), "area limits");
             var area = new Selection { Tool = Tool.Vacuum };
@@ -365,10 +436,11 @@ namespace OniKit
             foreach (Tool tool in Enum.GetValues(typeof(Tool)))
             {
                 area.Tool = tool;
-                Check(area.NeedsCreative == (tool == Tool.Habitat || tool == Tool.WaterLock || tool == Tool.Fill), tool.ToString());
+                Check(area.NeedsCreative == (tool == Tool.Habitat || tool == Tool.WaterLock ||
+                    tool == Tool.Fill || tool == Tool.DirtFill), tool.ToString());
                 Check(area.NeedsPoint == (tool == Tool.Sweep || tool == Tool.Move || tool == Tool.Release), tool.ToString());
             }
-            Check(Design.All.Length == 39 && Design.All.Select(d => d.Id).Distinct().Count() == 39, "distinct ids");
+            Check(Design.All.Length == 45 && Design.All.Select(d => d.Id).Distinct().Count() == 45, "distinct ids");
             Check(Design.All.Select(d => d.Icon).Distinct().Count() == Design.All.Length, "unique building icons");
             foreach (var d in Design.All)
             {
@@ -382,7 +454,7 @@ namespace OniKit
                 Check(d.Icon == d.Animation, "preview does not match " + d.Id);
             }
             Check(Design.For(Kind.Seeds).Id == "OniKitSeeds" && (int)Kind.Mood == 23, "old save ids");
-            Check(Design.All.Count(d => d.Group == Module.Resources) == 28, "resource count");
+            Check(Design.All.Count(d => d.Group == Module.Resources) == 34, "resource count");
             var wall = Design.For(Kind.IndoorUnit);
             var floor = Design.For(Kind.FloorUnit);
             Check(wall.Id == "OniKitIndoorUnit" && wall.Indoor && wall.Placement == BuildLocationRule.Anywhere &&
@@ -433,13 +505,13 @@ namespace OniKit
             Check(StockCatalog.StableTemperature(232.15f, 0, 273.15f) == 232.15f, "ice");
             Check(StockCatalog.StableTemperature(300, 0, 1800) == 300, "steel");
             Check(StockCatalog.StableTemperature(295, 0, 2) == 1, "phase protection");
-            Console.WriteLine("39 distinct building icons, packaged KAnim files, wall and floor AC units, vents, heat exchange, battery meters and feeders passed");
+            Console.WriteLine("45 distinct building icons, packaged KAnim files, greenhouse, wall and floor AC units, vents, heat exchange, battery meters and feeders passed");
             Check(KitDevice.Deficit(100, 40, 100) == 60, "refill");
             Check(KitDevice.Deficit(100, 120, 60) == 0, "keep excess stock");
             Check(KitDevice.Deficit(100, 80, 5) == 5, "capacity");
             Check(Artwork.Lux(1500, false, 0) == 1500 && Artwork.Lux(1500, true, 0) == 0 &&
                 Artwork.Lux(1500, true, 10) == 150, "night");
-            Console.WriteLine("Area, filters, lock protection, creative mode, 39 buildings, stock limits and night lighting passed");
+            Console.WriteLine("Area, filters, lock protection, creative mode, 45 buildings, stock limits and night lighting passed");
         }
     }
 }

@@ -1,9 +1,9 @@
-OniKit 0.6.1 · Vent animation, water temperature fixes and building balance
+OniKit 0.7.0 · Algae Greenhouse, five gas purifiers and Dirt Tiles
 
-• Ventilation · The vent animates with gas flow. Normal and Boost stop at 20 and 100 kg per tile respectively. Air purifier speeds remove 10%, 25% or 50% of airborne germs per second.
-• Plumbing · The purifier preserves inlet temperature and pauses if an output would freeze or boil. All regular Water leaves through the clean outlet. Power use varies from 0 to 240 W. Advanced research now matches the Desalinator.
-• Utilities · Wall units draw 240 W and reach 4 tiles. Floor units draw 360 W and reach 6 tiles. Heat transfer stops if either unit overheats.
-• Power · The Hydrocell Station uses 1 kg of Water per 50 kJ delivered, loses 1 kJ per cycle and generates 1 kDTU/s of heat. A new status shows when it needs a refill.
-• Construction · Updated materials, costs and build times for seven buildings. Six appliances can now overheat and flood. Check existing installations after upgrading.
+• Oxygen · The Algae Greenhouse grows Algae and releases Oxygen using Water and Carbon Dioxide. Supply Water by pipe, from a puddle or by bottle. Connect a drain for Polluted Water or let the greenhouse bottle it automatically.
+• Ventilation · Five purifiers convert Carbon Dioxide to Coal, Chlorine to Bleach Stone, Oxygen to Oxylite, Natural Gas to Fertilizer and Hydrogen to bottled Water. Each processes up to 250 g/s within 2 tiles without power. Power automatically boosts the rate to 1 kg/s and the range to 6 tiles, drawing 120 W while active.
+• Dirt Tiles · Build a natural tile with 100 kg of Dirt under Base or drag to place a whole area in Creative mode under Quick tasks.
+• Ice Maker · Eight new recipes appear as you discover their ingredients. Enable all recipes early in the mod options.
+• Auto-eject · Bottle Fillers and Canister Fillers can drop their contents at the selected capacity. This setting starts off, saves per building and supports Copy Settings.
 
-Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.
+Requires Spaced Out! For local upgrades, back up your save and copy the entire OniKit folder to include the new building animations.

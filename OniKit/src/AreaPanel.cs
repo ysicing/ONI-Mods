@@ -182,7 +182,9 @@ namespace OniKit
                 key = page == Page.Target || s.Place ? "KeyPoint" : dragging ? "KeyEnd" : "KeyStart";
                 Paint(ScreenCell(cursor), s.Visible(cursor) ? Marker : Danger);
             }
-            if (Direct && editingRoute < 0 && (page == Page.Draw || s.NeedsPoint))
+            if (s.Tool == Tool.DirtFill)
+                GUI.Label(strip, T(s.Title) + "  ·  " + T(key), button);
+            else if (Direct && editingRoute < 0 && (page == Page.Draw || s.NeedsPoint))
             {
                 GUI.Label(new Rect(strip.x + 8, strip.y, 446, 43), T(s.Title) + "  ·  " + T(key), button);
                 if (Press(new Rect(strip.xMax - 142, strip.y, 142, 43), T("Adjust")))

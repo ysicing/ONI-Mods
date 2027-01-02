@@ -23,7 +23,7 @@ namespace OniKit
             (Tool.WaterLock, "overlay_liquidvent"), (Tool.Fill, "ui_elements-solid"),
             (Tool.Background, "icon_inventory_geometric_wallpapers"), (Tool.Repair, "action_repair"),
             (Tool.Climate, "overlay_temperature"), (Tool.Sterilize, "icon_action_disinfect"),
-            (Tool.Habitat, "overlay_rooms")
+            (Tool.Habitat, "overlay_rooms"), (Tool.DirtFill, null)
         };
 
         // 一次性工具复用建造栏分组和按钮，不给存档、研究树或材料清单添加占位建筑。
@@ -92,7 +92,10 @@ namespace OniKit
                 else
                 {
                     foreach (var entry in module == Module.Capture ? CaptureTools : WorkTools)
-                        Add(grid, prefab, entry.tool.ToString(), Assets.GetSprite(entry.icon), () => panel.Choose(entry.tool));
+                    {
+                        var icon = entry.tool == Tool.DirtFill ? KitDirtTileConfig.Icon : Assets.GetSprite(entry.icon);
+                        Add(grid, prefab, entry.tool.ToString(), icon, () => panel.Choose(entry.tool));
+                    }
                 }
                 var moveGroup = Modules.Current.Capture ? Module.Capture : Modules.Current.Work ? Module.Work : Module.Capsules;
                 if (module == moveGroup)

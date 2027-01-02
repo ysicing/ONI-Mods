@@ -11,6 +11,8 @@ namespace OniKit
     public sealed class AirPurifier : KMonoBehaviour, ISim1000ms
     {
         internal const int LowWatts = 30;
+        public Kind Model = Kind.AirPurifier;
+        private Design design;
         private static StatusItem status;
         [Serialize] private FanSpeed speed;
         private Operational operational;
@@ -24,8 +26,11 @@ namespace OniKit
         internal static FanSpeed Next(FanSpeed current) =>
             current == FanSpeed.FanHigh ? FanSpeed.FanLow : current + 1;
 
-        // 功率、污染氧处理量和发热量每档翻倍，消毒比例单独计算。
-        private int Strength => 1 << (int)speed;
+        private static int Strength(FanSpeed fan) => 1 << (int)fan;
+        internal static float Rate(FanSpeed fan) => .25f * Strength(fan);
+        internal static int Watts(FanSpeed fan, bool autoBoost) =>
+            autoBoost && fan == FanSpeed.FanLow ? 0 : LowWatts * Strength(fan);
+        private FanSpeed AutomaticSpeed => power.IsPowered ? FanSpeed.FanHigh : FanSpeed.FanLow;
         private int Radius => 2 + 2 * (int)speed;
 
         internal static int GermsToRemove(FanSpeed fan, int count)
@@ -44,6 +49,7 @@ namespace OniKit
         protected override void OnSpawn()
         {
             base.OnSpawn();
+            design = Design.For(Model);
             outlet = Grid.CellAbove(GetComponent<Building>().GetCell());
             world = Grid.WorldIdx[outlet];
             operational = GetComponent<Operational>();
@@ -53,9 +59,8 @@ namespace OniKit
             range.TestLineOfSight = false;
             range.BlockingCb = cell => !reachable.Contains(cell);
             ApplySpeed();
-            // 断电和红色信号由原版直接停机，也要同步熄灭风速灯和出风动画。
             Subscribe((int)GameHashes.ActiveChanged, _ => PlayAnimation());
-            Subscribe((int)GameHashes.RefreshUserMenu, SpeedButton);
+            if (!design.GasConverter) Subscribe((int)GameHashes.RefreshUserMenu, SpeedButton);
             if (status == null)
                 status = new StatusItem("OniKitPurifier", T("AirPurifier"), "", "",
                     StatusItem.IconType.Info, NotificationType.Neutral, false, OverlayModes.None.ID)
@@ -63,8 +68,13 @@ namespace OniKit
             GetComponent<KSelectable>().AddStatusItem(status, this);
         }
 
-        private string StatusText() => T(speed.ToString()) + " · " +
-            (operational.IsActive ? T("Purifying") + " · " + power.BaseWattageRating + " W" : T("AirIdle"));
+        private string StatusText()
+        {
+            string mode = design.GasConverter ? T(speed == FanSpeed.FanHigh ? "PurifierBoost" : "PortNormal") :
+                T(speed.ToString());
+            string state = operational.IsActive ? T("Purifying") + " · " + power.BaseWattageRating + " W" : T("AirIdle");
+            return mode + " · " + state;
+        }
 
         private void SpeedButton(object data)
         {
@@ -82,14 +92,15 @@ namespace OniKit
         private void CopySettings(object data)
         {
             var other = ((GameObject)data).GetComponent<AirPurifier>();
-            if (other == null) return;
+            if (Model != Kind.AirPurifier || other == null || other.Model != Model) return;
             speed = other.speed;
             if (operational != null) ApplySpeed();
         }
 
         private void ApplySpeed()
         {
-            power.BaseWattageRating = LowWatts * Strength;
+            if (design.GasConverter) speed = AutomaticSpeed;
+            power.BaseWattageRating = Watts(speed, design.GasConverter);
             range.RangeMin = new Vector2I(-Radius, 1 - Radius);
             range.RangeMax = new Vector2I(Radius, 1 + Radius);
             SampleAir();
@@ -130,48 +141,57 @@ namespace OniKit
             }
         }
 
-        private static void Filter(int cell, float kg, int destination)
+        private static void Filter(int cell, float kg, int destination, Design model)
         {
             // 多台净化器可能同时取同一格，只返还模拟器实际扣除的质量和温度。
             int ticket = Game.Instance.massConsumedCallbackManager.Add((sample, _) =>
             {
                 if (sample.mass <= 0) return;
+                if (model.GasConverter)
+                {
+                    // 按实际吸入量在机身底部掉落固体或瓶装水，回调不依赖建筑仍然存在。
+                    var product = ElementLoader.FindElementByHash(model.Product);
+                    product.substance.SpawnResource(Grid.CellToPosCBC(destination, Grid.SceneLayer.Ore),
+                        sample.mass, sample.temperature, sample.diseaseIdx, sample.diseaseCount);
+                    return;
+                }
                 int target = Grid.Solid[destination] || Grid.Element[destination].IsLiquid ? cell : destination;
-                SimMessages.AddRemoveSubstance(target, SimHashes.Oxygen, CellEventLogger.Instance.CO2FilterOxygen,
+                SimMessages.AddRemoveSubstance(target, model.Product, CellEventLogger.Instance.CO2FilterOxygen,
                     sample.mass, sample.temperature, byte.MaxValue, 0, false, -1);
             }, null, "OniKit.AirPurifier").index;
-            SimMessages.ConsumeMass(cell, SimHashes.ContaminatedOxygen, kg, (byte)1, (byte)1, ticket);
+            SimMessages.ConsumeMass(cell, model.InputGas, kg, (byte)1, (byte)1, ticket);
         }
 
         private bool Purify(float dt)
         {
-            int oxygen = Grid.InvalidCell;
+            int destination = design.GasConverter ? Grid.CellBelow(outlet) : Grid.InvalidCell;
             int source = Grid.InvalidCell;
             bool working = false;
             foreach (int cell in air)
             {
-                if (oxygen == Grid.InvalidCell && Grid.Element[cell].id == SimHashes.Oxygen) oxygen = cell;
-                if (Grid.Element[cell].id == SimHashes.ContaminatedOxygen &&
+                if (Grid.Element[cell].id == design.InputGas &&
                     (source == Grid.InvalidCell || Grid.Mass[cell] > Grid.Mass[source])) source = cell;
+                if (design.GasConverter) continue;
+                if (destination == Grid.InvalidCell && Grid.Element[cell].id == SimHashes.Oxygen) destination = cell;
                 int count = GermsToRemove(speed, Grid.DiseaseCount[cell]);
                 if (count == 0) continue;
                 SimMessages.ModifyDiseaseOnCell(cell, Grid.DiseaseIdx[cell], -count);
                 working = true;
             }
             if (source == Grid.InvalidCell) return working;
-            // 取气请求异步执行，优先选择污染氧最多的格子，减少气体流动造成的空抽。
-            if (oxygen == Grid.InvalidCell) oxygen = source;
-            float remaining = .25f * Strength * dt;
+            // 取气请求异步执行，优先选择目标气体最多的格子，减少气体流动造成的空抽。
+            if (destination == Grid.InvalidCell) destination = source;
+            float remaining = Rate(speed) * dt;
             if (Grid.Mass[source] >= remaining)
             {
-                Filter(source, remaining, oxygen);
+                Filter(source, remaining, destination, design);
                 return true;
             }
             foreach (int cell in air)
             {
-                if (Grid.Element[cell].id != SimHashes.ContaminatedOxygen) continue;
+                if (Grid.Element[cell].id != design.InputGas) continue;
                 float kg = Mathf.Min(remaining, Grid.Mass[cell]);
-                Filter(cell, kg, oxygen);
+                Filter(cell, kg, destination, design);
                 remaining -= kg;
                 if (remaining <= 0) break;
             }
@@ -180,14 +200,16 @@ namespace OniKit
 
         public void Sim1000ms(float dt)
         {
-            SampleAir();
+            if (design.GasConverter && speed != AutomaticSpeed) ApplySpeed();
+            else SampleAir();
             bool active = Modules.Current.Resources && operational.IsOperational && Purify(dt);
             operational.SetActive(active);
-            if (active)
+            if (active && power.BaseWattageRating > 0f)
             {
                 // 按本机风速向建筑本体发热，不能改写所有机器共用的 BuildingDef。
                 var temperatures = GameComps.StructureTemperatures;
-                temperatures.ProduceEnergy(temperatures.GetHandle(gameObject), .25f * Strength * dt, T("AirPurifier"), dt);
+                float heat = .25f * Strength(speed);
+                temperatures.ProduceEnergy(temperatures.GetHandle(gameObject), heat * dt, T(Model.ToString()), dt);
             }
         }
     }

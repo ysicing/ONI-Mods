@@ -7,7 +7,7 @@ namespace OniKit
     internal enum Tool
     {
         Vacuum, Gas, Liquid, Mine, Sweep, Release,
-        Dig, Build, Dismantle, Move, WaterLock, Fill, Background, Repair, Climate, Sterilize, Habitat, Pickup, Sphere
+        Dig, Build, Dismantle, Move, WaterLock, Fill, Background, Repair, Climate, Sterilize, Habitat, Pickup, Sphere, DirtFill
     }
 
     internal enum Delivery { InPlace, Gather, Point, Routes, Eliminate }
@@ -71,7 +71,8 @@ namespace OniKit
 
         internal bool InCircle(int x, int y) => x * x + y * y <= Radius * Radius;
         internal string Title => Capsule ? "Pod" + Tool : Tool.ToString();
-        internal bool NeedsCreative => Tool == Tool.WaterLock || Tool == Tool.Fill || Tool == Tool.Habitat;
+        internal bool NeedsCreative => Tool == Tool.WaterLock || Tool == Tool.Fill ||
+            Tool == Tool.Habitat || Tool == Tool.DirtFill;
         internal bool Captures => Tool == Tool.Vacuum || Fluid || Sphere;
         internal bool UsesFilter => Captures || Tool == Tool.Mine || HandlesItems;
         internal bool Order => Tool == Tool.Build || Tool == Tool.Dismantle || Tool == Tool.Repair;

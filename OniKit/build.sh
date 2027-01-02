@@ -52,7 +52,7 @@ if [[ "${1:-}" == test ]]; then
   cp build/OniKit/PLib.dll "$tmp/"
   mcs -langversion:7.2 -target:exe -out:"$tmp/KitTests.exe" "${resources[@]}" "${references[@]}" src/*.cs tests/KitTests.cs
   # 仅链接所需程序集，避免 Unity 自带的 mscorlib 覆盖本机 Mono 运行时。
-  for name in Newtonsoft.Json UnityEngine.SharedInternalsModule UnityEngine.CoreModule UnityEngine 0Harmony Assembly-CSharp Assembly-CSharp-firstpass; do
+  for name in Newtonsoft.Json UnityEngine.SharedInternalsModule UnityEngine.CoreModule UnityEngine UnityEngine.UI 0Harmony Assembly-CSharp Assembly-CSharp-firstpass; do
     ln -s "$managed/$name.dll" "$tmp/$name.dll"
   done
   mono "$tmp/KitTests.exe" "$tmp"

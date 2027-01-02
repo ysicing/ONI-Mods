@@ -72,6 +72,46 @@
       <rect x="11" y="80" width="42" height="35" rx="4" fill="url(#perforations)"/>
       <path d="M15 117H49" stroke="#fff" stroke-width="1.2"/>
     </g>
+    <g id="gasConverter" stroke="#302638" stroke-width="3.4" stroke-linejoin="round">
+      <rect x="10" y="112" width="44" height="14" rx="4" fill="url(#steel)"/>
+      <path d="M6 39Q6 29 17 29H47Q58 29 58 39V110L50 119H14L6 110Z" fill="url(#porcelain)"/>
+      <path d="M7 70H57V89H7Z" fill="currentColor" stroke-width="2.5"/>
+      <path d="M11 74H53M11 38V65" stroke="#fff" opacity=".6" stroke-width="2.5"/>
+      <rect x="9" y="19" width="46" height="16" rx="5" fill="currentColor"/>
+      <rect x="6" y="14" width="52" height="12" rx="4" fill="url(#steel)"/>
+      <path d="M16 17 14 23M24 17 22 23M32 17 30 23M40 17 38 23M48 17 46 23" stroke-width="4"/>
+      <circle cx="32" cy="55" r="18" fill="currentColor" stroke-width="2.8"/>
+      <circle cx="32" cy="55" r="14.4" fill="#25273e" stroke="#fffadc" stroke-width="1.6"/>
+      <path d="M15 95H49L52 110H12Z" fill="#302638"/>
+      <path d="M13 106H51L55 111H9Z" fill="url(#steel)" stroke-width="2"/>
+      <path d="M19 81H45" stroke-width="5" stroke-linecap="round"/>
+      <use xlink:href="#bolt" x="12" y="81"/><use xlink:href="#bolt" x="52" y="81"/>
+    </g>
+    <g id="CarbonPurifier">
+      <path d="M21 57 26 48 36 45 43 54 40 62 28 65Z" fill="#646984" stroke="#bfc7d6" stroke-width="1.6"/>
+      <path d="M22 57 32 54 36 46 43 54 39 62 28 64Z" fill="#42455d"/>
+      <path d="M32 54 39 62 28 64Z" fill="#161c30"/><path d="M26 50 34 47 31 52Z" fill="#efffff"/>
+    </g>
+    <g id="ChlorinePurifier">
+      <path d="M20 56 23 49 30 51 35 44 43 49 42 59 35 65 26 63Z" fill="#eaffab"/>
+      <path d="M20 56 29 57 35 65 26 63ZM30 51 38 53 43 49 42 59 35 65 36 56Z" fill="#96c449"/>
+      <path d="M31 50 35 44 43 49 37 52Z" fill="white"/>
+    </g>
+    <g id="OxygenPurifier">
+      <path d="M21 53 32 42 43 53 32 67Z" fill="#3db6ee"/>
+      <path d="M21 53 32 42 28 54 32 67Z" fill="#defdff"/>
+      <path d="M32 42 37 54H28ZM37 54 43 53 32 67Z" fill="#98f7ff"/>
+    </g>
+    <g id="NaturalGasPurifier">
+      <path d="M24 45 33 47 41 45 38 52Q48 66 32 65T26 52Z" fill="#f5b559"/>
+      <path d="M26 51H39" stroke="#934a35" stroke-width="2.8"/>
+      <path d="M32 63Q29 56 38 55 38 61 32 63" fill="#406640"/>
+      <path d="M32 61Q25 61 25 55 32 55 32 61" fill="#6b8731"/>
+    </g>
+    <g id="HydrogenPurifier">
+      <path d="M32 42Q49 63 32 65 15 63 32 42Z" fill="#5ee7ff" stroke="#d3ffff" stroke-width="1.3"/>
+      <path d="M27 56Q26 59 30 61" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    </g>
     <g id="cartridge" stroke="#292637" stroke-linejoin="round">
       <rect x="-16" y="49" width="32" height="57" rx="11" fill="currentColor" stroke-width="3.6"/>
       <path d="M-5 55H6V98H-5Z" fill="#e2f9ff" stroke="none" opacity=".34"/>

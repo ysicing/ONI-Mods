@@ -198,7 +198,9 @@ namespace OniKit
                     break;
                 case Page.Draw:
                 case Page.Launch:
-                case Page.Review: SetPage(Direct ? Page.Closed : Page.Options); break;
+                case Page.Review:
+                    SetPage(Direct || selection.Tool == Tool.DirtFill ? toolParent : Page.Options);
+                    break;
                 default: SetPage(Page.Home); break;
             }
         }

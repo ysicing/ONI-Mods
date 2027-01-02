@@ -10,6 +10,8 @@ namespace OniKit
     {
         private readonly SelectOneOptionsEntry research = new SelectOneOptionsEntry(
             nameof(Modules.ResearchLevel), new OptionAttribute(T("Research"), T("RestartHint")), typeof(UnlockMode));
+        private readonly CheckboxOptionsEntry ice = new CheckboxOptionsEntry(
+            nameof(Modules.ShowAllIceRecipes), new OptionAttribute(T("ShowAllIceRecipes")));
         private readonly IntOptionsEntry weight = StockEntry(nameof(Modules.StockKg), "kg", Modules.MaxKg);
         private readonly IntOptionsEntry units = StockEntry(nameof(Modules.StockUnits), T("Units"), Modules.MaxUnits);
         private readonly ButtonOptionsEntry reset = new ButtonOptionsEntry("ResetStock", new OptionAttribute(T("ResetStock")));
@@ -39,7 +41,7 @@ namespace OniKit
             options.AddColumn(new GridColumnSpec(0, 1)).AddColumn(new GridColumnSpec(0, 0));
             options.AddOnRealize(panel => showSection = panel.SetActive);
             int index = 0;
-            foreach (var entry in new OptionsEntry[] { research, weight, units, reset })
+            foreach (var entry in new OptionsEntry[] { research, ice, weight, units, reset })
             {
                 options.AddRow(new GridRowSpec(0, 0));
                 entry.CreateUIEntry(options, ref index);
@@ -58,6 +60,7 @@ namespace OniKit
             // 全局重置时先展开控件，PLib 才能找到输入框并刷新显示值。
             if ((bool)Value) Refresh();
             research.ReadFrom(settings);
+            ice.ReadFrom(settings);
             weight.ReadFrom(settings);
             units.ReadFrom(settings);
             if (!(bool)Value) Refresh();
@@ -67,6 +70,7 @@ namespace OniKit
         {
             bool changed = base.WriteTo(settings);
             changed |= research.WriteTo(settings);
+            changed |= ice.WriteTo(settings);
             changed |= weight.WriteTo(settings);
             changed |= units.WriteTo(settings);
             // PLib 的全局重置会创建新草稿，不能仅比较下拉框与草稿中的默认值。

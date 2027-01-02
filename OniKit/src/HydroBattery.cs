@@ -77,21 +77,6 @@ namespace OniKit
             battery.joulesLostPerSecond = 1000f / 600f;
             base.DoPostConfigureComplete(go);
         }
-
-        // 原版只要有进水口就会列出必需水管，默认瓶装模式也会受到影响。
-        [HarmonyPatch(typeof(Building), nameof(Building.CollectRequirementDescriptors))]
-        private static class SupplyRequirement
-        {
-            private static readonly string StationId = Design.For(Kind.HydroBattery).Id;
-
-            private static void Postfix(BuildingDef def, List<Descriptor> descs)
-            {
-                if (def.PrefabID != StationId) return;
-                int index = descs.FindLastIndex(d => d.text == (string)STRINGS.UI.BUILDINGEFFECTS.REQUIRESLIQUIDINPUT);
-                if (index >= 0)
-                    descs[index] = new Descriptor(T("HydroWater"), T("HydroSupply"), Descriptor.DescriptorType.Requirement, false);
-            }
-        }
     }
 
     [SerializationConfig(MemberSerialization.OptIn)]
