@@ -132,6 +132,7 @@ namespace OniStart
                 if (Click((i == 0 ? T("Start") + "  " : i + "   ") + WorldName(map.Worlds[i].Id), 199, i == planet))
                 {
                     planet = i;
+                    traitFilter = 0;
                     scroll = Vector2.zero;
                     query = "";
                 }
@@ -247,26 +248,28 @@ namespace OniStart
                 }
                 GUILayout.EndScrollView();
             }
-            if (worldPage == 2 || worldPage == 3)
+            if (worldPage == 2)
             {
-                bool traits = worldPage == 2;
-                bool specified = traits ? w.SetTraits : w.SetMeteors;
-                var selection = traits ? w.Traits : w.Meteors;
                 GUILayout.BeginHorizontal();
-                if (Click(T("UseDefault"), 148, !specified)) specified = false;
-                if (Click(T("CustomCount", selection.Count), 158, specified)) specified = true;
-                if (Click(traits ? T("NoTraits") : T("NoMeteors"), 165))
+                MapTraitMode(w);
+                GUILayout.EndHorizontal();
+                DrawTraitChoices(w, w.SetTraits ? w.Traits : new List<string>(), original, 300, 44);
+            }
+            if (worldPage == 3)
+            {
+                GUILayout.BeginHorizontal();
+                if (Click(T("UseDefault"), 148, !w.SetMeteors)) w.SetMeteors = false;
+                if (Click(T("CustomCount", w.Meteors.Count), 158, w.SetMeteors)) w.SetMeteors = true;
+                if (Click(T("NoMeteors"), 165))
                 {
-                    specified = true;
-                    selection.Clear();
+                    w.SetMeteors = true;
+                    w.Meteors.Clear();
                 }
                 GUILayout.EndHorizontal();
-                if (traits) w.SetTraits = specified; else w.SetMeteors = specified;
-                if (!specified) return;
+                if (!w.SetMeteors) return;
                 Search();
                 scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(344));
-                if (traits) DrawTraitChoices(w, selection, original);
-                else Choices(Stars.Meteors(), SeasonName, selection);
+                Choices(Stars.Meteors(), SeasonName, w.Meteors);
                 GUILayout.EndScrollView();
             }
         }

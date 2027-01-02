@@ -45,6 +45,7 @@ namespace OniStart
             focus = -1;
             section = next == ManagerPage.Team ? 1 : 0;
             planet = member = worldPage = group = 0;
+            traitFilter = 0;
             scroll = side = Vector2.zero;
             message = query = traitDetail = "";
             quickMap = null;
@@ -291,21 +292,11 @@ namespace OniStart
                     GUILayout.EndVertical();
                     return;
                 }
-                if (Click(T("MapDefault"), 141, !w.SetTraits)) { w.SetTraits = false; message = ""; }
-                if (Click(T("NoTraits"), 126, w.SetTraits && w.Traits.Count == 0))
-                {
-                    w.SetTraits = true;
-                    w.Traits.Clear();
-                    message = "";
-                }
+                MapTraitMode(w);
                 GUILayout.EndHorizontal();
                 GUILayout.Label(!w.SetTraits ? T("PickMultipleTraits") :
                     w.Traits.Count == 0 ? T("NoTraits") : TraitNames(w), small, GUILayout.Height(49));
-                Search();
-                scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(309));
-                DrawTraitChoices(w, w.SetTraits ? w.Traits : new List<string>(), world, 310);
-                GUILayout.EndScrollView();
-                GUILayout.Label(traitDetail, small, GUILayout.Height(47));
+                DrawTraitChoices(w, w.SetTraits ? w.Traits : new List<string>(), world, 309, 47, 310);
                 GUILayout.Label(T("LayoutScope", LayoutName(map.Template)), small);
             }
             GUILayout.EndVertical();

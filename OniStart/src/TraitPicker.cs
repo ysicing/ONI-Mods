@@ -60,6 +60,7 @@ namespace OniStart
         private TraitSelection traitDraft;
         private List<List<string>> rolledTraits;
         private string traitDetail;
+        private int traitFilter;
 
         internal void BeginTraits()
         {
@@ -76,6 +77,7 @@ namespace OniStart
             rolledTraits = rolls;
             traitDraft = selection;
             planet = Mathf.Clamp(SelectedSlot, 0, selection.Worlds.Count - 1);
+            traitFilter = 0;
             focus = -1;
             query = message = traitDetail = "";
             scroll = side = Vector2.zero;
@@ -105,6 +107,7 @@ namespace OniStart
         private void SelectPlanet(int index)
         {
             planet = index;
+            traitFilter = 0;
             scroll = Vector2.zero;
             focus = -1;
             query = message = traitDetail = "";
@@ -166,32 +169,63 @@ namespace OniStart
             var current = w.SetTraits ? w.Traits : rolledTraits[planet];
             var names = current.Select(id => Local(SettingsCache.GetCachedWorldTrait(id, false)?.name) ?? id);
             GUILayout.Label(current.Count == 0 ? T("NoTraits") : string.Join("  ·  ", names), small, GUILayout.Height(47));
-            Search();
-            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(334));
-            DrawTraitChoices(w, current, SettingsCache.worlds.GetWorldData(w.Id));
-            GUILayout.EndScrollView();
-            GUILayout.Label(traitDetail, small, GUILayout.Height(66));
+            DrawTraitChoices(w, current, SettingsCache.worlds.GetWorldData(w.Id), 334, 66);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }
 
-        private void DrawTraitChoices(Planet w, List<string> current, ProcGen.World world, int buttonWidth = 222)
+        private void MapTraitMode(Planet w)
         {
+            if (Click(T("MapDefault"), 141, !w.SetTraits)) { w.SetTraits = false; message = ""; }
+            if (Click(T("NoTraits"), 126, w.SetTraits && w.Traits.Count == 0))
+            {
+                w.SetTraits = true;
+                w.Traits.Clear();
+                message = "";
+            }
+            if (!w.SetTraits && w.Traits.Count > 0 && Click(T("RestoreTraits"), 146))
+            {
+                w.SetTraits = true;
+                message = "";
+            }
+        }
+
+        private void DrawTraitChoices(Planet w, List<string> current, ProcGen.World world, int height, int detailHeight, int buttonWidth = 222)
+        {
+            var catalog = SettingsCache.GetCachedWorldTraits().Where(Stars.Available).ToList();
+            var recommended = new HashSet<WorldTrait>(catalog.Where(t => Stars.Recommended(world, t)));
+            var chosen = current.Select(id => SettingsCache.GetCachedWorldTrait(id, false)).Where(t => t != null).ToList();
+            GUILayout.BeginHorizontal();
+            int next = Tabs(traitFilter, T("AllTraits", catalog.Count), T("RecommendedTraits", recommended.Count),
+                T("SelectedTraits", chosen.Count));
+            if (next != traitFilter)
+            {
+                traitFilter = next;
+                scroll = Vector2.zero;
+                message = "";
+            }
+            Search();
+            GUILayout.EndHorizontal();
+
+            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(height));
             int count = 0;
             if (Event.current.type == EventType.Repaint) traitDetail = "";
-            var chosen = current.Select(id => SettingsCache.GetCachedWorldTrait(id, false)).Where(t => t != null).ToList();
-            foreach (var trait in SettingsCache.GetCachedWorldTraits())
+            foreach (var trait in catalog)
             {
-                if (!Stars.Allowed(world, trait)) continue;
+                bool selected = current.Contains(trait.filePath);
+                bool extra = !recommended.Contains(trait);
+                if ((traitFilter == 1 && extra) || (traitFilter == 2 && !selected)) continue;
                 var title = Local(trait.name);
                 if ((title + trait.filePath).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                bool selected = current.Contains(trait.filePath);
+                string restriction = selected ? null : Stars.TraitRestriction(world, trait);
                 var conflict = selected ? null : chosen.FirstOrDefault(other => Stars.Conflicts(other, trait));
+                string reason = restriction != null ? T(restriction, title) :
+                    conflict != null ? T("TraitConflict", title, Local(conflict.name)) : null;
                 if (count++ % 3 == 0) GUILayout.BeginHorizontal();
-                string text = (selected ? "✓  " : conflict != null ? "×  " : "") + title;
+                string text = (selected ? "✓  " : reason != null ? "×  " : extra ? "+  " : "") + title;
                 if (Click(text, buttonWidth, selected))
                 {
-                    if (conflict != null) message = T("TraitConflict", title, Local(conflict.name));
+                    if (reason != null) message = reason;
                     else
                     {
                         message = "";
@@ -203,11 +237,13 @@ namespace OniStart
                 }
                 if (Event.current.type == EventType.Repaint && (focus == buttonIndex - 1 ||
                     (focus < 0 && GUILayoutUtility.GetLastRect().Contains(Event.current.mousePosition))))
-                    traitDetail = title + "    " + Local(trait.description);
+                    traitDetail = reason ?? (extra ? T("ExtraTrait", title) : title) + "    " + Local(trait.description);
                 if (count % 3 == 0) GUILayout.EndHorizontal();
             }
             if (count % 3 != 0) GUILayout.EndHorizontal();
             if (count == 0) GUILayout.Label(T("NoAvailableTraits"), small);
+            GUILayout.EndScrollView();
+            GUILayout.Label(traitDetail, small, GUILayout.Height(detailHeight));
         }
     }
 }

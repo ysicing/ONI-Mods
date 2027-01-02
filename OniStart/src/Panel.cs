@@ -380,6 +380,7 @@ namespace OniStart
         private void ResetScroll()
         {
             GUI.FocusControl(null);
+            traitFilter = 0;
             query = "";
             scroll = side = Vector2.zero;
             message = "";

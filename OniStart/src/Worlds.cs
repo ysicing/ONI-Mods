@@ -7,6 +7,8 @@ using HarmonyLib;
 using ProcGen;
 using ProcGenGame;
 using WorldSpec = ProcGen.World;
+using CellFilter = ProcGen.World.AllowedCellsFilter;
+using TemplateRule = ProcGen.World.TemplateSpawnRules;
 using ObjectCloner;
 using static OniStart.I18n;
 
@@ -74,11 +76,36 @@ namespace OniStart
             };
         }
 
-        internal static bool Allowed(ProcGen.World world, WorldTrait trait)
+        internal static bool Available(WorldTrait trait)
         {
-            // 泰拉等起始星仅禁用随机特质。手选仍须通过尺寸与 DLC 检查。
-            if (trait.forbiddenDLCIds != null && trait.forbiddenDLCIds.Any(DlcManager.IsContentSubscribed)) return false;
-            if (world.disableWorldTraits) return trait.IsValid(world, false);
+            // 启用眼冒金星后，部分本体特质会由同名的 DLC 版本替代。
+            return trait.forbiddenDLCIds == null || !trait.forbiddenDLCIds.Any(DlcManager.IsContentSubscribed);
+        }
+
+        internal static TemplateRule OptionalGeysers(WorldSpec world)
+        {
+            // 同一组随机喷口里可以同时出现本体和带 DLC 前缀的模板。
+            return world.worldTemplateRules?.FirstOrDefault(r => r.listRule == TemplateRule.ListRule.TryOne &&
+                r.times > 0 && r.names.Count > 0 && r.names.All(n => n.StartsWith("geysers/", StringComparison.Ordinal) ||
+                    n.IndexOf("::geysers/", StringComparison.Ordinal) >= 0));
+        }
+
+        internal static bool UsesLocalGeysers(WorldSpec world, WorldTrait trait)
+        {
+            return trait.filePath == "traits/GeoDormant" &&
+                world.worldTemplateRules?.Any(r => r.ruleId == "GenericGeysers") != true;
+        }
+
+        internal static string TraitRestriction(WorldSpec world, WorldTrait trait)
+        {
+            // 随机池的地貌偏好不限制手选。保留原版对特征数量缩放为零的检查。
+            if (!trait.IsValid(world, false)) return "TraitTooSmall";
+            if (UsesLocalGeysers(world, trait) && OptionalGeysers(world) == null) return "NoOptionalGeysers";
+            return null;
+        }
+
+        internal static bool Recommended(WorldSpec world, WorldTrait trait)
+        {
             // 部分剧情星的固定特质不参加随机抽取，但原版预览已经包含它们。
             return world.worldTraitRules != null && (world.IsValidTrait(trait) ||
                 world.worldTraitRules.Any(r => r.specificTraits?.Contains(trait.filePath) == true));
@@ -98,7 +125,7 @@ namespace OniStart
             foreach (var key in planet.Traits)
             {
                 var trait = SettingsCache.GetCachedWorldTrait(key, false);
-                Settings.Check(trait != null && Allowed(world, trait), T("WrongTrait", key));
+                Settings.Check(trait != null && Available(trait) && TraitRestriction(world, trait) == null, T("WrongTrait", key));
                 Settings.Check(!chosen.Any(other => Conflicts(trait, other)), T("Incompatible", key));
                 chosen.Add(trait);
             }
@@ -256,6 +283,63 @@ namespace OniStart
             List<string> traits;
             if (Generation.Current != null && Generation.Current.Traits.TryGetValue(placement, out traits))
                 worldTraits = new List<string>(traits);
+        }
+
+        private static void Postfix(WorldPlacement placement, WorldGenSettings __instance)
+        {
+            List<string> traits;
+            if (Generation.Current == null || !Generation.Current.Traits.TryGetValue(placement, out traits)) return;
+            var original = SettingsCache.worlds.GetWorldData(placement.world);
+            var world = __instance.world;
+            foreach (var id in traits)
+            {
+                var trait = SettingsCache.GetCachedWorldTrait(id, false);
+                if (trait == null) continue;
+                if (Stars.UsesLocalGeysers(original, trait))
+                {
+                    // 小汪洋星等没有通用喷口组。原版休眠性地质会凭空增加 9 个喷口。
+                    foreach (var added in trait.additionalWorldTemplateRules) world.worldTemplateRules.Remove(added);
+                    var rule = Stars.OptionalGeysers(world);
+                    if (rule == null) continue;
+                    if (rule.times == 1) world.worldTemplateRules.Remove(rule);
+                    else AccessTools.PropertySetter(typeof(TemplateRule), "times").Invoke(rule, new object[] { rule.times - 1 });
+                }
+                if (trait.additionalUnknownCellFilters.Count > 0 && !Stars.Recommended(original, trait))
+                    PreserveDepths(original, world, trait);
+            }
+        }
+
+        private static void PreserveDepths(WorldSpec original, WorldSpec world, WorldTrait trait)
+        {
+            foreach (var filter in trait.additionalUnknownCellFilters)
+            {
+                if (filter.tag != "AtDepths" || filter.command != CellFilter.Command.Replace) continue;
+                // 地核和油区整层替换会挤掉原星球必需的深渊、辐射区等地形。
+                if (!original.unknownCellsAllowedSubworlds.Any(r => r.tag == filter.tag &&
+                    r.minDistance <= filter.maxDistance && r.maxDistance >= filter.minDistance &&
+                    original.subworldFiles.Any(s => s.minCount > 0 && r.subworldNames.Contains(s.name)))) continue;
+
+                // 游戏只复制了世界，追加的筛选器和子世界仍由全局特质缓存共享。
+                int index = world.unknownCellsAllowedSubworlds.IndexOf(filter);
+                if (index < 0) continue;
+                var local = SerializingCloner.Copy(filter);
+                AccessTools.PropertySetter(typeof(CellFilter), "command").Invoke(local, new object[] { CellFilter.Command.UnionWith });
+                // 原油区只占一块时，沉降后可能没有油井。让它在地核上方两层中分配两块。
+                bool deepOil = trait.filePath == "traits/DeepOil";
+                if (deepOil) AccessTools.PropertySetter(typeof(CellFilter), "maxDistance").Invoke(local, new object[] { 2 });
+                world.unknownCellsAllowedSubworlds[index] = local;
+
+                // 改为共存后，至少放置一块特质的主地形，保留地核原有的更高下限。
+                string main = filter.subworldNames.FirstOrDefault();
+                var terrain = trait.additionalSubworldFiles.FirstOrDefault(s => s.name == main);
+                int minimum = deepOil ? 2 : 1;
+                if (terrain == null || terrain.minCount >= minimum) continue;
+                int slot = world.subworldFiles.IndexOf(terrain);
+                if (slot < 0) continue;
+                var copy = SerializingCloner.Copy(terrain);
+                copy.minCount = minimum;
+                world.subworldFiles[slot] = copy;
+            }
         }
     }
 

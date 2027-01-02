@@ -102,6 +102,14 @@ namespace OniStart
 
             var a = new WorldTrait { filePath = "a" };
             var b = new WorldTrait { filePath = "b" };
+            var world = new ProcGen.World();
+            world.worldTraitRules.Clear();
+            Require(!Stars.Recommended(world, a) && Stars.TraitRestriction(world, a) == null,
+                "没有随机池的星球仍能手选特质");
+            var dormant = new WorldTrait { filePath = "traits/GeoDormant" };
+            Require(Stars.TraitRestriction(world, dormant) == "NoOptionalGeysers",
+                "没有可减喷口时，休眠性地质不能反向增加喷口");
+
             a.exclusiveWithTags.Add("CoreTrait");
             b.exclusiveWithTags.Add("CoreTrait");
             Require(Stars.Conflicts(a, b), "共享互斥标签的地核特质不可并选");

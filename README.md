@@ -4,7 +4,7 @@ ysicing 的《缺氧》（Oxygen Not Included）模组合集。两个模组都�
 
 | 模组 | 版本 | 主要功能 | 许可证 |
 | --- | --- | --- | --- |
-| [OniStart · 开局管理](OniStart/README.md) | 0.5.0 | 自定义星群和世界特质，单页选人、编辑队员特质和保存预设，调整打印舱候选人、补给包和刷新规则 | [Apache-2.0](OniStart/LICENSE) |
+| [OniStart · 开局管理](OniStart/README.md) | 0.6.0 | 自定义星群、手选 23 种星球特质，单页选人、编辑队员特质和保存预设，调整打印舱候选人、补给包和刷新规则 | [Apache-2.0](OniStart/LICENSE) |
 | [OniKit · 基地工具箱](OniKit/README.md) | 0.4.0 | 框选收集与气液消除、快速施工、7 种工程胶囊、20 种无限资源建筑、11 种灯光与艺术建筑 | [Apache-2.0](OniKit/LICENSE) |
 
 ## 游戏内入口
