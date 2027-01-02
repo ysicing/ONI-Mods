@@ -17,6 +17,8 @@ namespace OniFlora
             new CellOffset(-1, 0), new CellOffset(0, 1)
         };
 
+        [Serialize] internal Ref<EcoGreenhouse> Planter;
+        private EcoGreenhouse House => Planter?.Get();
         [Serialize] internal int StarterLux;
         [Serialize] private int cycle;
         [Serialize] private float produced;
@@ -38,6 +40,12 @@ namespace OniFlora
 
         public void CollectDescriptors(GameObject go, List<Descriptor> descriptors) =>
             Habitat.Describe(Species.DawnBloom, descriptors);
+
+        [System.Runtime.Serialization.OnDeserialized]
+        private void RestoreBed()
+        {
+            if (Planter != null) GetComponent<OccupyArea>().ApplyToCells = false;
+        }
 
         protected override void OnSpawn()
         {
@@ -72,6 +80,7 @@ namespace OniFlora
         {
             if (removed) return;
             removed = true;
+            House?.Vacate(gameObject);
             DawnBloomConfig.Remove(gameObject);
         }
 
@@ -110,7 +119,7 @@ namespace OniFlora
             BloomState next;
             if (!range.Active(celsius)) next = BloomState.ColdOrHot;
             else if (!Open(cell) || !Habitat.Air(Grid.CellAbove(cell))) next = BloomState.Wilted;
-            else next = Evaluate(Habitat.Day(cell), Habitat.Pressure(cell), Habitat.Mass(cell, SimHashes.Oxygen),
+            else next = Evaluate(Habitat.Day(cell, House), Habitat.Pressure(cell), Habitat.Mass(cell, SimHashes.Oxygen),
                 Grid.Mass[cell]);
             if (state == next) return;
             state = next;
@@ -152,6 +161,11 @@ namespace OniFlora
         // 每次只从本格和四邻共吸收一份，不穿墙查找，也不把二氧化碳作为产氧条件。
         private void AbsorbCarbonDioxide(float remaining)
         {
+            if (House != null)
+            {
+                House.ConsumeCarbon(remaining);
+                return;
+            }
             foreach (var offset in Neighbours)
             {
                 int source = Grid.OffsetCell(cell, offset);
@@ -195,21 +209,21 @@ namespace OniFlora
             ReportManager.Instance.ReportValue(ReportManager.ReportType.OxygenCreated, sample.mass, T("Name"));
         }
 
-        private string Status()
+        internal string Activity()
         {
-            string mode;
             switch (state)
             {
-                case BloomState.Producing: mode = T("Producing", Settings.Current.OxygenProduced); break;
-                case BloomState.Breathing: mode = T("Breathing", Settings.Current.OxygenConsumed); break;
-                default: mode = T(state.ToString()); break;
+                case BloomState.Producing: return T("Producing", Settings.Current.OxygenProduced);
+                case BloomState.Breathing: return T("Breathing", Settings.Current.OxygenConsumed);
+                default: return T(state.ToString());
             }
-            return mode + "\n" + T("Total", GameUtil.GetFormattedMass(produced));
         }
+
+        private string Status() => Activity() + "\n" + T("Total", GameUtil.GetFormattedMass(produced));
 
         private string Tooltip()
         {
-            string text = DawnBloomConfig.Care(Species.DawnBloom) + "\n" + Habitat.Conditions(Species.DawnBloom, cell);
+            string text = DawnBloomConfig.Care(Species.DawnBloom) + "\n" + Habitat.Conditions(Species.DawnBloom, cell, House);
             return starterLight == null ? text : text + "\n" + T("Starter");
         }
     }

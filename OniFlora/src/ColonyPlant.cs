@@ -11,6 +11,8 @@ namespace OniFlora
     public sealed partial class ColonyPlant : KMonoBehaviour, ISim200ms, IGameObjectEffectDescriptor
     {
         [SerializeField] internal Species Kind;
+        [Serialize] internal Ref<EcoGreenhouse> Planter;
+        private EcoGreenhouse House => Planter?.Get();
         [Serialize] internal int StarterLux;
         [Serialize] private int cycle;
         [Serialize] private float taken;
@@ -35,6 +37,12 @@ namespace OniFlora
 
         public void CollectDescriptors(GameObject go, List<Descriptor> descriptors) =>
             Habitat.Describe(Kind, descriptors);
+
+        [System.Runtime.Serialization.OnDeserialized]
+        private void RestoreBed()
+        {
+            if (Planter != null) GetComponent<OccupyArea>().ApplyToCells = false;
+        }
 
         protected override void OnSpawn()
         {
@@ -63,7 +71,7 @@ namespace OniFlora
             }
             if (Kind == Species.GermMoss)
             {
-                if (!GetComponent<ReceptacleMonitor>().Replanted) MonitorSupports();
+                if (House == null && !GetComponent<ReceptacleMonitor>().Replanted) MonitorSupports();
                 disinfection = Game.Instance.diseaseConsumptionCallbackManager.Add(OnGerms, this, name);
             }
             if (Kind == Species.RoamingMoss) RegisterMoss();
@@ -94,11 +102,16 @@ namespace OniFlora
             removed = true;
             if (Kind == Species.RoamingMoss) UnregisterMoss();
             if (Kind == Species.OxygenPod && stored > outgoing)
-                BottleOxygen(cell, stored - outgoing, StoredTemperature, storedGerm, storedGerms - outgoingGerms);
+                BottleOxygen(House == null ? cell : Grid.CellLeft(cell), stored - outgoing, StoredTemperature,
+                    storedGerm, storedGerms - outgoingGerms);
             if (Kind == Species.RescueBloom && UsedCharges >= Settings.Current.RescueUses)
                 LeaveRot();
+            House?.Vacate(gameObject);
             DawnBloomConfig.Remove(gameObject);
         }
+
+        internal bool CanView => !removed && phase != "Wilted" && phase != "ColdOrHot" && phase != "HighPressure" &&
+            phase != "WrongLiquid" && phase != "Submerged" && phase != "Shallow" && phase != "Polluted";
 
         private void Show(string mode, string animation = "idle")
         {
@@ -172,10 +185,16 @@ namespace OniFlora
 
         private static string Mass(float kg) => GameUtil.GetFormattedMass(kg);
 
+        internal string Activity()
+        {
+            if (phase == "WrongLiquid" && House != null && House.Basin == null) return T("AwaitWater");
+            return phase == "CarbonLimited" ? T(phase, Settings.Current.LowCarbonPercent) : T(phase);
+        }
+
         private string Status()
         {
             var s = Settings.Current;
-            string mode = phase == "CarbonLimited" ? T(phase, s.LowCarbonPercent) : T(phase);
+            string mode = Activity();
             switch (Kind)
             {
                 case Species.OxygenPod:
@@ -192,9 +211,9 @@ namespace OniFlora
                 case Species.WaterLily:
                     return mode + "\n" + T("Filtered", Mass(taken));
                 case Species.OxygenGrass:
-                    return mode + "\n" + Grid.Element[cell].name;
+                    return mode + "\n" + RootElement.name;
                 case Species.SaltAlgae:
-                    return mode + " · " + Grid.Element[cell].name + "\n" + T("SaltTotal", Mass(made), Mass(taken - made));
+                    return mode + " · " + RootElement.name + "\n" + T("SaltTotal", Mass(made), Mass(taken - made));
                 case Species.GermMoss:
                     return mode + "\n" + T("Disinfected", killed);
                 default: return mode;
@@ -203,7 +222,7 @@ namespace OniFlora
 
         private string Tooltip()
         {
-            string text = DawnBloomConfig.Description(Kind) + "\n" + Habitat.Conditions(Kind, cell);
+            string text = DawnBloomConfig.Description(Kind) + "\n" + Habitat.Conditions(Kind, cell, House);
             return starterLight == null ? text : text + "\n" + T("Starter");
         }
     }

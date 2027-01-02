@@ -1,4 +1,4 @@
-"""为朝暮花与种子编译独立的游戏动画，蓝色光晕和黄雾只影响画面。"""
+"""编译朝暮花、种子与生态温室的游戏动画。"""
 
 import math
 import subprocess
@@ -77,6 +77,40 @@ def compile_art(output, seed):
     write_kanim(folder, name, sprites, states, cols, rows, (slot, slot), bounds)
 
 
+def greenhouse(output):
+    name = "oniflora_greenhouse"
+    folder = output / name
+    folder.mkdir(parents=True, exist_ok=True)
+    frame = '<use xlink:href="#case"/>'
+    light = '<use xlink:href="#light"/>'
+    # 目录图标展示植物。建筑本体只画玻璃、灯和水面，植株由游戏分别播放动画。
+    icon = frame + light + '<g transform="translate(102 49)"><use xlink:href="#day"/></g>'
+    bounds = (600, 600)
+    sprites = {"ui": (icon, 184, 184), "case": (frame, *bounds), "light": (light, *bounds)}
+    states = {"ui": [["ui"]], "place": [["case"]], "idle": [["case"]], "off": [["case"]], "on": []}
+    for i in range(12):
+        key = f"ripple{i}"
+        pieces = []
+        for x, delay in ((62, 2), (78, 9), (221, 7), (239, 0)):
+            t = (i + delay) % 12 / 12
+            pieces.append(f'<circle cx="{x + 3 * math.sin(t * math.tau)}" cy="{256 - 47 * t}" '
+                          f'r="{2 + 3 * t}" opacity="{math.sin(t * math.pi)}" fill="#bfffee" '
+                          'fill-opacity=".4" stroke="#e5fff8" stroke-width="2"/>')
+        sprites[key] = ("".join(pieces), *bounds)
+        states["on"].append([key, "light", "case"])
+    defs = "".join(ET.tostring(ET.parse(Path(__file__).with_name(f)).find("{*}defs"), encoding="unicode")
+                   for f in ("EcoGreenhouse.svg", "DawnBloom.svg"))
+    sheet = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+             'width="1552" height="1552">', defs]
+    for i, (art, _, _) in enumerate(sprites.values()):
+        x, y = i % 4 * 388 + 2, i // 4 * 388 + 2
+        sheet.append(f'<svg x="{x}" y="{y}" width="384" height="384" viewBox="0 0 300 300">{art}</svg>')
+    sheet.append("</svg>")
+    subprocess.run(["rsvg-convert", "-o", str(folder / (name + ".png"))],
+                   input="".join(sheet).encode(), check=True)
+    write_kanim(folder, name, sprites, states, 4, 4, (388, 388), bounds)
+
+
 if __name__ == "__main__":
     from plants import compile_all
 
@@ -84,3 +118,4 @@ if __name__ == "__main__":
     for seed in (False, True):
         compile_art(output, seed)
     compile_all(output, write_kanim)
+    greenhouse(output)

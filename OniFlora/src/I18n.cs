@@ -60,6 +60,10 @@ namespace OniFlora
             {
                 foreach (var entry in current)
                     Strings.Add("STRINGS.UI.ONIFLORA." + entry.Key.ToUpperInvariant(), entry.Value);
+                string building = "STRINGS.BUILDINGS.PREFABS." + EcoGreenhouseConfig.Id.ToUpperInvariant();
+                Strings.Add(building + ".NAME", T("Greenhouse"));
+                Strings.Add(building + ".DESC", T("GardenDesc"));
+                Strings.Add(building + ".EFFECT", T("GardenEffect"));
                 const string plant = "STRINGS.CREATURES.SPECIES.";
                 foreach (Species kind in Enum.GetValues(typeof(Species)))
                 {

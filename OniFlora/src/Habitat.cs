@@ -88,18 +88,20 @@ namespace OniFlora
             descriptors.Add(new Descriptor(T("GasLimit", GameUtil.GetFormattedMass(limit / 1000f)), DawnBloomConfig.Description(kind), need));
         }
 
-        internal static string Conditions(Species kind, int cell)
+        internal static string Conditions(Species kind, int cell, EcoGreenhouse house = null)
         {
             var s = Settings.Current;
             var range = s.Climate(kind);
             string text = T("Comfort", range.Minimum, range.Maximum) + " · " + T("Survival", range.Freeze, range.Overheat);
+            if (UsesDaylight(kind) && house != null && house.Lit) return text + "\n" + T("GardenLight");
             if (UsesDaylight(kind))
                 text += "\n" + (s.UseClock ? T("ClockMode") : T("Reading", Grid.LightIntensity[cell], s.LightThreshold));
             return text;
         }
 
-        internal static bool Day(int cell)
+        internal static bool Day(int cell, EcoGreenhouse house = null)
         {
+            if (house != null && house.Lit) return true;
             var s = Settings.Current;
             return s.UseClock ? !GameClock.Instance.IsNighttime() : Grid.LightIntensity[cell] >= s.LightThreshold;
         }

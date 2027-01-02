@@ -81,6 +81,9 @@ namespace OniFlora
             if (kind == Species.DawnBloom) plant.AddOrGet<DawnBloom>();
             else plant.AddOrGet<ColonyPlant>().Kind = kind;
 
+            if (EcoGreenhouse.CanPlant(kind))
+                plant.GetComponent<KPrefabID>().prefabSpawnFn += EcoGreenhouse.AttachPlant;
+
             var seed = EntityTemplates.CreateAndRegisterSeedForPlant(plant, null,
                 SeedProducer.ProductionType.Hidden, id + "Seed", T("SeedName", NameOf(kind)),
                 kind == Species.DawnBloom ? T("SeedDesc") : Care(kind),

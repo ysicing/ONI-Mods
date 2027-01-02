@@ -11,7 +11,7 @@ namespace OniFlora
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.2.0";
+        internal const string Version = "0.3.0";
 
         public override void OnLoad(Harmony harmony)
         {

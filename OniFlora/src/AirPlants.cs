@@ -52,7 +52,7 @@ namespace OniFlora
             var s = Settings.Current;
             int source = Habitat.Richest(cell, SimHashes.Oxygen);
             float pressure = Habitat.Pressure(cell);
-            var mode = PodMode(Habitat.Day(cell), Habitat.Mass(source, SimHashes.Oxygen), stored, pressure);
+            var mode = PodMode(Habitat.Day(cell, House), Habitat.Mass(source, SimHashes.Oxygen), stored, pressure);
             string volume = PodVolume;
             // 模拟器可能跨两个调度帧才回报。允许同向交换连续进行，换向前先结清在途库存。
             if ((reserved > 0 && mode == PodAction.Release) || (outgoing > 0 && mode == PodAction.Store)) return;

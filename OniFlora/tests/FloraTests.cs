@@ -20,6 +20,19 @@ internal static class FloraTests
         var defaults = new Settings();
         Check(defaults.SpawnAtStart && defaults.LightThreshold == 1000 &&
             defaults.OxygenProduced == 60 && defaults.OxygenConsumed == 15, "starter and default rates");
+        var beds = new[] { Species.DawnBloom, Species.OxygenPod, Species.RescueBloom,
+            Species.WaterLily, Species.OxygenGrass, Species.SaltAlgae, Species.GermMoss };
+        Check(Enum.GetValues(typeof(Species)).Cast<Species>().Where(EcoGreenhouse.CanPlant).SequenceEqual(beds),
+            "only the seven greenhouse plants are offered");
+        var liquids = new[] { SimHashes.Water, SimHashes.DirtyWater, SimHashes.SaltWater,
+            SimHashes.Brine, SimHashes.CrudeOil };
+        // 野外滤盐藻能处理浓盐水，温室水槽则只接收盐水。
+        Check(liquids.Where(id => EcoGreenhouse.Accepts(Species.WaterLily, id)).SequenceEqual(new[] { SimHashes.DirtyWater })
+            && liquids.Where(id => EcoGreenhouse.Accepts(Species.OxygenGrass, id)).SequenceEqual(new[] { SimHashes.Water, SimHashes.SaltWater })
+            && liquids.Where(id => EcoGreenhouse.Accepts(Species.SaltAlgae, id)).SequenceEqual(new[] { SimHashes.SaltWater })
+            && liquids.Where(id => EcoGreenhouse.Accepts(Species.GermMoss, id)).SequenceEqual(liquids.Take(3))
+            && beds.Take(3).All(kind => !liquids.Any(id => EcoGreenhouse.Accepts(kind, id))),
+            "basin whitelist is narrower than the wild habitat");
         Check(DawnBloom.Evaluate(true, 0, 0, 0) == BloomState.LowPressure &&
             DawnBloom.Evaluate(true, 1f, 0, .024f) == BloomState.LowPressure &&
             DawnBloom.Evaluate(true, .025f, .025f, .025f) == BloomState.Producing,

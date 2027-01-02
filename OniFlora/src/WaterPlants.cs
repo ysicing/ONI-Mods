@@ -49,14 +49,22 @@ namespace OniFlora
         private static bool Disinfectable(SimHashes id) =>
             id == SimHashes.Water || id == SimHashes.DirtyWater || id == SimHashes.SaltWater;
 
+        private Element RootElement => House == null ? Grid.Element[cell] :
+            House.Basin?.Element ?? ElementLoader.FindElementByHash(SimHashes.Vacuum);
+
         private void WaterStep(float dt)
         {
-            var liquid = Grid.Element[cell];
+            var house = House;
+            var basin = house?.Basin;
+            var liquid = house == null ? Grid.Element[cell] :
+                basin?.Element ?? ElementLoader.FindElementByHash(SimHashes.Vacuum);
+            float mass = house == null ? Grid.Mass[cell] : basin?.Mass ?? 0;
+            float celsius = basin == null ? Habitat.Celsius(cell, body) : basin.Temperature - 273.15f;
             int above = Grid.CellAbove(cell);
             bool exposed = (Kind == Species.OxygenGrass && liquid.id == SimHashes.DirtyWater)
                 || (Kind == Species.GermMoss && !liquid.IsLiquid);
             exposure = exposed ? exposure + dt : 0;
-            var condition = WaterConditions(Kind, liquid.id, Grid.Mass[cell], Habitat.Celsius(cell, body),
+            var condition = WaterConditions(Kind, liquid.id, mass, celsius,
                 Habitat.Air(above), exposure);
             if (condition == WaterMode.Wither)
             {
@@ -72,16 +80,16 @@ namespace OniFlora
             }
             var settings = Settings.Current;
             bool grass = Kind == Species.OxygenGrass;
-            if (grass && (!Habitat.Day(cell) || Grid.Mass[above] > settings.GrassMaxPressure / 1000f))
+            if (grass && (!Habitat.Day(cell, house) || Grid.Mass[above] > settings.GrassMaxPressure / 1000f))
             {
                 waterTime = 0;
-                Show(Habitat.Day(cell) ? "HighPressure" : "Resting");
+                Show(Habitat.Day(cell, house) ? "HighPressure" : "Resting");
                 return;
             }
-            int drop = cell;
+            int drop = house == null ? cell : Grid.CellRight(cell);
             if ((Kind == Species.SaltAlgae || grass) && SaltFraction(liquid.id) > 0)
             {
-                drop = SaltOutlet(cell);
+                drop = house == null ? SaltOutlet(cell) : GardenSaltOutlet(cell);
                 if (drop == Grid.InvalidCell)
                 {
                     waterTime = 0;
@@ -97,13 +105,25 @@ namespace OniFlora
             waterTime -= 1;
             if (Kind == Species.GermMoss)
             {
-                Disinfect(cell, settings.GermRate);
+                if (basin == null) Disinfect(cell, settings.GermRate);
+                else if (basin.DiseaseCount > 0 && Treatable(basin.DiseaseIdx))
+                {
+                    int count = Mathf.CeilToInt(basin.DiseaseCount * settings.GermRate * .01f);
+                    basin.ModifyDiseaseCount(-count, "OniFlora.GermMoss");
+                    killed += count;
+                }
                 for (int d = 0; d < Habitat.Directions.Length; d++)
                     Disinfect(Habitat.Neighbour(cell, d), settings.NearbyRate);
                 return;
             }
             int rate = grass ? settings.GrassRate : clean ? settings.CleanRate :
                 liquid.id == SimHashes.Brine ? settings.BrineRate : settings.SaltRate;
+            // 同一株只从一个来源扣水。两条路径共用实际收量、病菌和副产物的结算。
+            if (house != null)
+            {
+                ConvertWater(cell, drop, house.TakeWater(liquid.id, rate * .001f));
+                return;
+            }
             int root = cell;
             int ticket = Game.Instance.massConsumedCallbackManager.Add((sample, _) =>
                 ConvertWater(root, drop, sample), null, name).index;
@@ -129,6 +149,14 @@ namespace OniFlora
                 if (Habitat.Free(next)) return next;
             }
             return Grid.InvalidCell;
+        }
+
+        private static int GardenSaltOutlet(int root)
+        {
+            int right = Grid.OffsetCell(root, 2, 0);
+            if (Habitat.Free(right)) return right;
+            int left = Grid.OffsetCell(root, -2, 0);
+            return Habitat.Free(left) ? left : Grid.InvalidCell;
         }
 
         private static float SaltFraction(SimHashes id)
@@ -183,10 +211,11 @@ namespace OniFlora
                 germ = byte.MaxValue;
                 count = 0;
             }
-            // 每格只能有一种液体，直接 EmitMass 会把整格原液挤走。清水在根格装瓶，保留温度和未被清除的病菌。
+            // 清水装瓶以免挤走根格原液。温室左侧收瓶、右侧收污染土，避开中央的水生植株。
             bool grass = Kind == Species.OxygenGrass;
             if (grass) Oxygenate(root, water, sample.temperature, germ, count);
-            else Output(ref waterBottle, root, SimHashes.Water, water, sample.temperature, germ, count);
+            else Output(ref waterBottle, House == null ? root : Grid.CellLeft(root), SimHashes.Water,
+                water, sample.temperature, germ, count);
             Output(ref residue, drop, clean ? SimHashes.ToxicSand : SimHashes.Salt, sample.mass - water,
                 sample.temperature, byte.MaxValue, 0);
             if (this == null || removed || cycle != GameClock.Instance.GetCycle()) return;
@@ -220,10 +249,14 @@ namespace OniFlora
         {
             if (percent <= 0 || !Grid.IsValidCell(target) || !Disinfectable(Grid.Element[target].id)
                 || Grid.DiseaseCount[target] <= 0) return;
-            byte disease = Grid.DiseaseIdx[target];
+            if (Treatable(Grid.DiseaseIdx[target]))
+                SimMessages.ConsumeDisease(target, percent * .01f, int.MaxValue, disinfection.index);
+        }
+
+        private static bool Treatable(byte disease)
+        {
             var db = Db.Get().Diseases;
-            if (disease != db.GetIndex(Klei.AI.FoodGerms.ID) && disease != db.GetIndex(Klei.AI.SlimeGerms.ID)) return;
-            SimMessages.ConsumeDisease(target, percent * .01f, int.MaxValue, disinfection.index);
+            return disease == db.GetIndex(Klei.AI.FoodGerms.ID) || disease == db.GetIndex(Klei.AI.SlimeGerms.ID);
         }
 
         private static void OnGerms(Sim.DiseaseConsumptionCallback sample, object data)
