@@ -44,6 +44,8 @@ namespace OniStart
         internal static Panel Instance;
         internal static ColonyDestinationSelectScreen Destination;
         internal MainMenu Menu;
+        private KScreen source;
+        private string originalCrew;
         internal bool Open { get { return draft != null || traitDraft != null || memberDraft != null; } }
 
         private Settings draft;
@@ -58,7 +60,7 @@ namespace OniStart
         private GUISkin skin;
         // 场景切换会卸载只由 GUIStyle 间接引用的贴图，面板需要持有这些背景。
         private readonly List<Texture2D> backgrounds = new List<Texture2D>();
-        private GUIStyle surface, primary, active, headline, small, action;
+        private GUIStyle surface, primary, active, headline, small, action, titleBar, groupTitle;
         private const int Width = 1020;
         private const int Height = 708;
         private const int PodPageSize = 4;
@@ -107,13 +109,14 @@ namespace OniStart
                 {
                     currentCards = cards;
                     if (controller is MinionSelectScreen) ArrangeStarters();
-                    else ShowPodPage(0);
+                    else SetupPodPages((ImmigrantScreen)controller);
                 }
                 if (crewContent != null) FitCrew();
             }
             if (memberDraft != null && (!(controller is MinionSelectScreen) || editingCard == null ||
                 editingCard.Stats != editingStats || currentCards == null || !currentCards.Contains(editingCard))) Close();
-            if (Open && !Visible(Destination) && (traitDraft != null || (!Visible(Menu) && controller == null))) Close();
+            if (traitDraft != null && !Visible(Destination)) Close();
+            if (draft != null && !CanEdit(source)) Close();
         }
 
         private void FitCrew()
@@ -132,7 +135,11 @@ namespace OniStart
         private void ShowPodPage(int index)
         {
             page = index;
-            if (currentCards == null || currentCards.Count <= PodPageSize) return;
+            var screen = (ImmigrantScreen)controller;
+            var title = (LocText)AccessTools.Field(typeof(ImmigrantScreen), "title").GetValue(screen);
+            int pages = (currentCards.Count + PodPageSize - 1) / PodPageSize;
+            title.SetText(STRINGS.UI.IMMIGRANTSCREEN.IMMIGRANTSCREENTITLE + (pages > 1 ? "    " + (page + 1) + " / " + pages : ""));
+            if (pages <= 1) return;
             for (int i = 0; i < currentCards.Count; i++)
             {
                 // 隐藏页仍需完成原版的延迟生成。
@@ -146,12 +153,32 @@ namespace OniStart
             }
         }
 
-        private void Begin()
+        private bool CanEdit(KScreen screen)
         {
-            removedCrew.Clear();
-            removedCandidates.Clear();
-            draft = Settings.Copy(Settings.Active);
-            Navigate(ManagerPage.Home);
+            if (!Visible(screen) || Visible(ImmigrantScreen.instance)) return false;
+            if (screen is ModsScreen) return Game.Instance == null && Visible(Menu) && !Visible(Destination);
+            if (screen is ColonyDestinationSelectScreen) return screen == Destination && Settings.Active.Advanced;
+            // 开局选人时 Game 已存在，只允许当前选人页编辑这支队伍。
+            return screen is MinionSelectScreen && screen == Cards.Starters;
+        }
+
+        internal void BeginOptions(ModsScreen screen) => Begin(screen, ManagerPage.Printer);
+        internal void BeginLayout() => Begin(Destination, ManagerPage.Worlds);
+
+        private void Begin(KScreen screen, ManagerPage page)
+        {
+            if (Open || !CanEdit(screen)) return;
+            var settings = Settings.Copy(Settings.Active);
+            if (screen is MinionSelectScreen starters)
+            {
+                var cards = Cards.Get(starters).OfType<CharacterContainer>().ToList();
+                if (cards.Count == 0 || cards.Any(c => c.Stats == null)) return;
+                settings.Crew = cards.Select(c => Crew.Capture(c.Stats)).ToList();
+                originalCrew = JsonConvert.SerializeObject(settings.Crew);
+            }
+            source = screen;
+            draft = settings;
+            Navigate(page);
             message = Settings.LoadFailed ? T("InvalidSettings") : "";
             presetName = "";
             blocker.SetActive(true);
@@ -161,6 +188,8 @@ namespace OniStart
         {
             removedCrew.Clear();
             removedCandidates.Clear();
+            source = null;
+            originalCrew = null;
             draft = null;
             memberDraft = null;
             editingCard = null;
@@ -180,28 +209,36 @@ namespace OniStart
                     ApplyTraits();
                     return;
                 }
+                if (draft == null || !CanEdit(source)) { Close(); return; }
                 ApplyQuickMap();
                 draft.Validate();
-                foreach (var person in draft.Crew.Concat(draft.Pod.Candidates)) Crew.Check(person);
-                if (draft.Map != null && Ready) Stars.CheckCatalog(draft.Map);
-                var old = Settings.Active;
-                draft.Save();
+                if (source is MinionSelectScreen starters)
+                {
+                    // 只保存命名预设。选人页的临时队伍不改下次开局的默认模板。
+                    bool apply = originalCrew != JsonConvert.SerializeObject(draft.Crew);
+                    if (apply) foreach (var person in draft.Crew) Crew.Check(person);
+                    if (JsonConvert.SerializeObject(draft.Presets) != JsonConvert.SerializeObject(Settings.Active.Presets))
+                    {
+                        var saved = Settings.Copy(Settings.Active);
+                        saved.Presets = draft.Presets;
+                        saved.Save();
+                    }
+                    if (apply) Cards.RefreshStarters(starters, draft.Crew);
+                }
+                else
+                {
+                    if (source is ModsScreen)
+                        foreach (var person in draft.Crew.Concat(draft.Pod.Candidates)) Crew.Check(person);
+                    if (draft.Map != null && Ready) Stars.CheckCatalog(draft.Map);
+                    bool changed = JsonConvert.SerializeObject(Settings.Active.Map) != JsonConvert.SerializeObject(draft.Map);
+                    draft.Save();
+                    if (changed)
+                    {
+                        TraitSelection.Current = null;
+                        if (Visible(Destination)) Destination.RefreshRowsAndDescriptions();
+                    }
+                }
                 Close();
-                if (JsonConvert.SerializeObject(old.Map) != JsonConvert.SerializeObject(Settings.Active.Map))
-                {
-                    TraitSelection.Current = null;
-                    if (Visible(Destination)) Destination.RefreshRowsAndDescriptions();
-                }
-                if (controller is MinionSelectScreen && JsonConvert.SerializeObject(old.Crew) != JsonConvert.SerializeObject(Settings.Active.Crew))
-                    Cards.RefreshStarters(Cards.Starters);
-                if (controller is ImmigrantScreen screen)
-                {
-                    if (old.Pod.Refresh != Settings.Active.Pod.Refresh)
-                        RejectLabel.Update((KButton)AccessTools.Field(typeof(ImmigrantScreen), "rejectButton").GetValue(screen));
-                    if (old.Pod.OffersChanged(Settings.Active.Pod, Components.LiveMinionIdentities.Count))
-                        screen.DebugShuffleOptionsInstant();
-                }
-                UnityEngine.Debug.Log("[OniStart] Settings saved");
             }
             catch (Exception e)
             {
@@ -267,7 +304,10 @@ namespace OniStart
             headline = new GUIStyle(skin.label) { fontSize = 21 };
             small = new GUIStyle(skin.label) { fontSize = 15 };
             small.normal.textColor = new Color32(183, 201, 215, 255);
-            PrepareMenu();
+            titleBar = new GUIStyle(headline) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            titleBar.normal.background = Fill(new Color32(134, 61, 93, 255));
+            groupTitle = new GUIStyle(small) { fontStyle = FontStyle.Bold };
+            groupTitle.normal.textColor = new Color32(233, 178, 200, 255);
         }
 
         private void OnGUI()
@@ -277,7 +317,7 @@ namespace OniStart
                 if (Open) Close();
                 return;
             }
-            if (!Open && !Visible(Menu) && !Visible(Destination) && controller == null) return;
+            if (!Open) return;
             if (skin == null) PrepareSkin();
             var previous = GUI.skin;
             var matrix = GUI.matrix;
@@ -291,32 +331,6 @@ namespace OniStart
                 float width = Screen.width / scale;
                 float height = Screen.height / scale;
                 var e = Event.current;
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F6 && Visible(Destination) && draft == null && memberDraft == null)
-                {
-                    if (traitDraft != null) Close(); else BeginTraits();
-                    e.Use();
-                    return;
-                }
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F7)
-                {
-                    if (Open) Close(); else Begin();
-                    e.Use();
-                    return;
-                }
-                if (!Open)
-                {
-                    var entry = Visible(Menu) && !Visible(Destination) && controller == null
-                        ? new Rect(35, height - 139, 186, 36) : new Rect(width - 207, 14, 191, 36);
-                    if (GUI.Button(entry, T("StartManager") + "   F7", active)) Begin();
-                    if (controller is ImmigrantScreen && currentCards != null && currentCards.Count > PodPageSize)
-                    {
-                        int pages = (currentCards.Count + PodPageSize - 1) / PodPageSize;
-                        if (GUI.Button(new Rect(width - 435, 14, 70, 36), T("Prev"), action)) ShowPodPage((page + pages - 1) % pages);
-                        GUI.Label(new Rect(width - 359, 14, 68, 36), (page + 1) + " / " + pages);
-                        if (GUI.Button(new Rect(width - 285, 14, 70, 36), T("Next"), action)) ShowPodPage((page + 1) % pages);
-                    }
-                    return;
-                }
                 if (e.type == EventType.MouseDown) focus = -1;
                 if (traitDraft != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab)
                 {
@@ -339,35 +353,30 @@ namespace OniStart
                     return;
                 }
                 bool choosingTraits = traitDraft != null;
-                bool home = !choosingTraits && managerPage == ManagerPage.Home;
-                bool compact = !choosingTraits && (managerPage == ManagerPage.More || managerPage == ManagerPage.Skills);
-                int panelWidth = home || compact ? 752 : Width;
-                int panelHeight = home ? 636 : compact ? 392 : Height;
                 buttonIndex = 0;
-                GUILayout.BeginArea(new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight), surface);
-                if (home) DrawHome();
-                else if (choosingTraits) DrawTraitPicker();
-                else DrawDetails(compact);
+                GUILayout.BeginArea(new Rect((width - Width) / 2, (height - Height) / 2, Width, Height), surface);
+                if (choosingTraits) DrawTraitPicker();
+                else DrawDetails();
                 GUILayout.FlexibleSpace();
-                if (home)
-                {
-                    Divider();
-                    GUILayout.Space(9);
-                }
                 GUILayout.BeginHorizontal();
-                string hint = choosingTraits ? T("TraitKeys") :
-                    home ? "" : T("BackHint");
-                if (home && canUndo && string.IsNullOrEmpty(message))
+                if (source is ModsScreen)
                 {
-                    if (Click(T("Undo"), 122)) Begin();
+                    if (Click((draft.Advanced ? "✓  " : "") + T("Advanced"), 207, draft.Advanced))
+                        draft.Advanced = !draft.Advanced;
                 }
-                else GUILayout.Label(string.IsNullOrEmpty(message) ? hint : message, small, GUILayout.Width(panelWidth - 365), GUILayout.Height(50));
+                string hint = choosingTraits ? T("TraitKeys") : source is ModsScreen ? T("AdvancedHint") :
+                    source is MinionSelectScreen ? T("ThisStart") : "";
+                GUILayout.Label(string.IsNullOrEmpty(message) ? hint : message, small,
+                    GUILayout.Width(source is ModsScreen ? 430 : 655), GUILayout.Height(50));
                 GUILayout.FlexibleSpace();
-                if (Click(T("Cancel"), 120)) Close();
-                if (Click(choosingTraits ? T("ApplyTraits") : T("SaveSettings"), 160, false, primary)) Commit();
+                bool cancel = Click(T("Cancel"), 120);
+                string confirm = choosingTraits ? T("ApplyTraits") : source is MinionSelectScreen ? T("ApplyCrew") : T("SaveSettings");
+                bool save = Click(confirm, 160, false, primary);
                 if (Event.current.type == EventType.Repaint) buttonCount = buttonIndex;
                 GUILayout.EndHorizontal();
                 GUILayout.EndArea();
+                if (cancel) Close();
+                else if (save) Commit();
             }
             finally
             {

@@ -114,6 +114,7 @@ namespace OniStart
         private static readonly System.Reflection.FieldInfo selectable = AccessTools.Field(typeof(CharacterSelectionController), "selectableCount");
         private static readonly System.Reflection.FieldInfo prefab = AccessTools.Field(typeof(CharacterSelectionController), "containerPrefab");
         internal static MinionSelectScreen Starters;
+        private static List<Member> rebuilding;
 
         internal static List<ITelepadDeliverableContainer> Get(CharacterSelectionController screen)
         {
@@ -126,7 +127,7 @@ namespace OniStart
             var pod = settings.Pod;
             if (screen.IsStarterMinion)
             {
-                SetStarterCount(screen, settings.Crew.Count);
+                SetStarterCount(screen, (rebuilding ?? settings.Crew).Count);
             }
             else if (screen is ImmigrantScreen)
             {
@@ -149,7 +150,7 @@ namespace OniStart
             selectable.SetValue(screen, count);
         }
 
-        // 选人页只增删当前卡槽，不重建其他卡片，也不写入 F7 的常用配置。
+        // 选人页只增删当前卡槽，不重建其他卡片，也不写入默认队伍。
         internal static void AddStarter(MinionSelectScreen screen)
         {
             var cards = Get(screen);
@@ -191,13 +192,25 @@ namespace OniStart
             return code;
         }
 
-        internal static void RefreshStarters(MinionSelectScreen screen)
+        internal static void RefreshStarters(MinionSelectScreen screen, List<Member> team)
         {
             var cards = Get(screen);
             foreach (var item in cards) UnityEngine.Object.Destroy(item.GetGameObject());
             cards.Clear();
-            AccessTools.Method(typeof(CharacterSelectionController), "InitializeContainers").Invoke(screen, null);
-            foreach (var card in cards.OfType<CharacterContainer>()) card.DisableSelectButton();
+            rebuilding = team;
+            try
+            {
+                AccessTools.Method(typeof(CharacterSelectionController), "InitializeContainers").Invoke(screen, null);
+                // 原版会换掉 containers 列表，在延迟生成之前给每张新卡绑定本次模板。
+                cards = Get(screen);
+                for (int i = 0; i < cards.Count; i++)
+                {
+                    var card = (CharacterContainer)cards[i];
+                    CardPatch.StarterTemplates.Add(card, team[i]);
+                    card.DisableSelectButton();
+                }
+            }
+            finally { rebuilding = null; }
             AccessTools.Method(typeof(CharacterSelectionController), "EnableProceedButton").Invoke(screen, null);
         }
     }

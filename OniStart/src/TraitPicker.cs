@@ -20,17 +20,16 @@ namespace OniStart
 
         private static void Postfix(KButton ___customizeButton)
         {
-            var original = ___customizeButton.transform;
-            var button = Util.KInstantiateUI<KButton>(___customizeButton.gameObject, original.parent.gameObject, true);
-            button.gameObject.name = "OniStart.Traits";
-            button.transform.SetSiblingIndex(original.GetSiblingIndex());
-            button.ClearOnClick();
+            var button = Panel.CopyButton(___customizeButton, "OniStart.Traits", T("ChooseWorldTraits"));
+            button.transform.SetSiblingIndex(___customizeButton.transform.GetSiblingIndex());
             button.onClick += () => Panel.Instance?.BeginTraits();
-            var label = button.GetComponentInChildren<LocText>();
-            label.key = "";
-            label.SetText(T("ChooseWorldTraits") + "   F6");
-            var tip = button.GetComponent<ToolTip>();
-            if (tip != null) tip.SetSimpleTooltip(T("TraitTip"));
+            button.GetComponent<ToolTip>()?.SetSimpleTooltip(T("TraitTip"));
+            if (Settings.Active.Advanced)
+            {
+                var layout = Panel.CopyButton(___customizeButton, "OniStart.Layout", T("ClusterLayout"));
+                layout.transform.SetSiblingIndex(___customizeButton.transform.GetSiblingIndex());
+                layout.onClick += () => Panel.Instance?.BeginLayout();
+            }
         }
     }
 

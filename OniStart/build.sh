@@ -4,11 +4,11 @@ cd "$(dirname "$0")"
 managed="${ONI_MANAGED:-$HOME/Library/Application Support/Steam/steamapps/common/OxygenNotIncluded/OxygenNotIncluded.app/Contents/Resources/Data/Managed}"
 references=()
 for name in Assembly-CSharp Assembly-CSharp-firstpass 0Harmony Newtonsoft.Json netstandard \
-  UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule UnityEngine.ImageConversionModule UnityEngine.InputLegacyModule \
+  UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
   UnityEngine.TextRenderingModule UnityEngine.UIModule UnityEngine.UI Unity.TextMeshPro; do
   references+=("-r:$managed/$name.dll")
 done
-resources=(-resource:src/menu.png,OniStart.menu.png)
+resources=()
 for catalog in translations/*.json; do
   resources+=("-resource:$catalog,OniStart.${catalog##*/}")
 done

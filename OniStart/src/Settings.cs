@@ -12,7 +12,7 @@ namespace OniStart
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.6.0";
+        internal const string Version = "0.7.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -29,6 +29,7 @@ namespace OniStart
         internal static Settings Active = new Settings();
         internal static bool LoadFailed;
         private static string file;
+        public bool Advanced;
         public StarMap Map;
         // 默认队员仅用于新配置。Json.NET 否则会向已有列表追加。
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
@@ -110,19 +111,6 @@ namespace OniStart
         public List<string> Items = new List<string>();
 
         internal bool AtCapacity(int population) => Cap > 0 && population >= Cap;
-
-        internal bool OffersChanged(Printer next, int population)
-        {
-            bool capped = AtCapacity(population);
-            if (Custom != next.Custom || capped != next.AtCapacity(population)) return true;
-            if ((!Custom || capped || Packages > 0) &&
-                (Quantity != next.Quantity || !Items.SequenceEqual(next.Items))) return true;
-            if (!Custom) return false;
-            // 触及人口上限时所有人选都换成补给包，只有总数影响本次名单。
-            if (capped) return Candidates.Count + Packages != next.Candidates.Count + next.Packages;
-            return Packages != next.Packages ||
-                JsonConvert.SerializeObject(Candidates) != JsonConvert.SerializeObject(next.Candidates);
-        }
     }
 
     internal sealed class Member

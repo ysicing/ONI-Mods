@@ -39,7 +39,16 @@ namespace OniStart
             crewContent = grid.transform.parent as RectTransform;
             var title = screen.GetComponentsInChildren<LocText>(true)
                 .FirstOrDefault(label => label.key == "STRINGS.UI.IMMIGRANTSCREEN.SELECTYOURCREW");
-            if (title != null) title.SetText(T("CrewSize") + "  " + T("People", count));
+            if (title != null)
+            {
+                title.SetText(T("CrewSize") + "  " + T("People", count));
+                if (title.transform.Find("OniStart.Presets") == null)
+                {
+                    CrewButton(first, title, "OniStart.Presets", T("Presets"), ManagerPage.Presets, 1);
+                    if (Settings.Active.Advanced)
+                        CrewButton(first, title, "OniStart.Team", T("EditCrew"), ManagerPage.Team, -1);
+                }
+            }
 
             // 空卡槽只占布局，不进入原版的选人、重抽和启程名单。
             int slots = Math.Min(count + 1, 12);
@@ -104,6 +113,17 @@ namespace OniStart
                 slot.SetAsLastSibling();
                 slot.gameObject.SetActive(count < 12);
             }
+        }
+
+        private void CrewButton(CharacterContainer first, LocText title, string name, string text, ManagerPage target, int side)
+        {
+            var screen = (MinionSelectScreen)controller;
+            var button = StarterButton(first, title.gameObject, name, text);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(200 * side, 0);
+            rect.sizeDelta = new Vector2(162, 32);
+            button.onClick += () => Begin(screen, target);
         }
 
         private static KButton StarterButton(CharacterContainer card, GameObject parent, string name, string text)

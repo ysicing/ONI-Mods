@@ -122,21 +122,14 @@ namespace OniStart
 
         private static void CheckPrinter()
         {
-            var pod = new Printer { Custom = true };
-            var edit = Settings.Copy(pod);
-            edit.Refresh = false;
-            edit.Points = 3;
-            edit.Experience = 2;
-            edit.Cycles = 4;
-            edit.Cap = 10;
-            Require(!pod.OffersChanged(edit, 3), "改重抽、成长、间隔或未达到的上限应保留当前卡片");
-            Require(pod.OffersChanged(edit, 10), "达到人口上限时切换为补给包");
-            edit.Candidates[0].Name = "新成员";
-            Require(pod.OffersChanged(edit, 3), "自定义人选变更应重新生成");
-            edit.Custom = pod.Custom = false;
-            Require(!pod.OffersChanged(edit, 3), "原版抽取忽略未启用的人选设置");
-            edit.Quantity = 2;
-            Require(pod.OffersChanged(edit, 3), "补给数量变更应重新生成");
+            var legacy = JsonConvert.DeserializeObject<Settings>(@"{""Pod"":{""Refresh"":false,""Cap"":10,""Cycles"":4,""Items"":[""Water""]}}");
+            Require(!legacy.Advanced && !legacy.Pod.Refresh && legacy.Pod.Cycles == 4 &&
+                legacy.Pod.Items.Single() == "Water", "旧设置应保留打印规则，默认关闭高级编辑");
+            Require(!legacy.Pod.AtCapacity(9) && legacy.Pod.AtCapacity(10), "达到人口上限时切换为补给包");
+            var edit = Settings.Copy(legacy);
+            edit.Advanced = true;
+            edit.Pod.Items.Clear();
+            Require(!legacy.Advanced && legacy.Pod.Items.Count == 1, "取消编辑不能更改生效中的规则");
         }
 
         public static void Main(string[] args)
@@ -163,6 +156,7 @@ namespace OniStart
             s.Map.Worlds.Add(new Planet { Id = "a", Width = 128, Height = 192, Pinned = true });
             s.Map.Worlds.Add(new Planet { Id = "b", Width = 96, Height = 128, Pinned = true, Q = 2, R = -3 });
             s.Save();
+            s.Advanced = true;
             s.Pod.Cap = 15;
             s.Save();
             Require(File.Exists(file + ".bak"), "覆盖前应备份");
@@ -170,7 +164,7 @@ namespace OniStart
             s = Settings.Active;
             Require(s.Crew.Count == 2 && s.Pod.Candidates.Count == 3, "读取时不应叠加默认成员");
             Require(s.Presets["新星"][0].Levels["Digging"] == 12 && s.Presets["新星"][0].Name == "开拓者" &&
-                s.Crew[0].Name == "编辑中" && s.Pod.Cap == 15, "配置回读或独立预设异常");
+                s.Crew[0].Name == "编辑中" && s.Pod.Cap == 15 && s.Advanced, "配置回读或独立预设异常");
             Require(s.Map.Worlds.Last().Distance == 3, "坐标距离错误");
             string before = JsonConvert.SerializeObject(s);
             I18n.Select("zh-TW");

@@ -70,7 +70,7 @@ namespace OniStart
                 GUILayout.Label(T("Name"), GUILayout.Width(60));
                 var person = team[member];
                 person.Name = GUILayout.TextField(person.Name ?? "", 32, GUILayout.Width(211));
-                if (controller != null && printer == (controller is ImmigrantScreen))
+                if (!printer && source is MinionSelectScreen)
                 {
                     var card = Cards.Get(controller).OfType<CharacterContainer>().ElementAtOrDefault(member);
                     if (card != null && card.Stats != null && Click(T("ReadCard"), 149))
@@ -175,9 +175,21 @@ namespace OniStart
             if (worldPage == 0)
             {
                 scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(497));
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(T("Rerolls"), GUILayout.Width(175));
+                if (Click(pod.Refresh ? "✓  " + T("On") : T("Off"), 133, pod.Refresh)) pod.Refresh = !pod.Refresh;
+                GUILayout.Label(T(pod.Refresh ? "RerollHint" : "RejectHint"), small);
+                GUILayout.EndHorizontal();
+                GUILayout.Space(15);
                 GUILayout.Label(T("Frequency"), headline);
                 GUILayout.Space(10);
+                GUILayout.BeginHorizontal();
                 pod.Cycles = Step(T("Interval"), pod.Cycles, 0, 100, 1, IntervalText(pod.Cycles));
+                GUI.enabled = pod.Cycles > 0;
+                if (Click(T("Reset"), 151)) pod.Cycles = 0;
+                GUI.enabled = true;
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
                 GUILayout.Label(T("IntervalHint"), small);
                 GUILayout.Space(20);
                 GUILayout.Label(T("PodOffers"), headline);
@@ -214,19 +226,14 @@ namespace OniStart
             if (worldPage == 2)
             {
                 pod.Quantity = Step(T("Quantity"), pod.Quantity, 1, 100, 1, T("Multiplier", pod.Quantity));
-                var items = Packages.Catalog();
-                if (items == null) GUILayout.Label(T("NeedPod"), small);
-                else
-                {
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label(T("PriorityItems", pod.Items.Count), small);
-                    if (Click(T("ClearAll"), 131)) pod.Items.Clear();
-                    GUILayout.EndHorizontal();
-                    Search();
-                    scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(354));
-                    Choices(items.Select(p => p.id).Distinct(), id => new Tag(id).ProperNameStripLink(), pod.Items);
-                    GUILayout.EndScrollView();
-                }
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(T("PriorityItems", pod.Items.Count), small);
+                if (Click(T("ClearAll"), 131)) pod.Items.Clear();
+                GUILayout.EndHorizontal();
+                Search();
+                scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(354));
+                Choices(Packages.Catalog(), id => new Tag(id).ProperNameStripLink(), pod.Items);
+                GUILayout.EndScrollView();
             }
             GUILayout.EndVertical();
         }
@@ -265,15 +272,6 @@ namespace OniStart
                     draft.Presets.Add(name, Settings.Copy(draft.Crew));
                     presetName = "";
                     message = T("ConfirmPreset");
-                }
-            }
-            if (Visible(Cards.Starters) && Click(T("ReadCrew"), 190))
-            {
-                var cards = Cards.Get(Cards.Starters).OfType<CharacterContainer>().ToList();
-                if (cards.Count > 0 && cards.All(c => c.Stats != null))
-                {
-                    removedCrew.Clear();
-                    draft.Crew = cards.Select(c => Crew.Capture(c.Stats)).ToList();
                 }
             }
             GUILayout.EndHorizontal();
