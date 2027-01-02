@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using HarmonyLib;
 using KSerialization;
 using UnityEngine;
 using static OniKit.I18n;
@@ -10,15 +12,33 @@ namespace OniKit
     public sealed class GasPort : KMonoBehaviour, ISim200ms
     {
         private const float VentWatts = 220f;
+        private const float NormalLimit = 20f;
+        private const float BoostLimit = 100f;
         internal const float IntakeWatts = 120f;
         private static readonly Operational.Flag Enabled =
             new Operational.Flag("OniKitGasPort", Operational.Flag.Type.Requirement);
+        // 排气消息要等模拟器推进后才反映到 Grid.Mass。同一步内相邻的排气口不能重复占用余量。
+        private static readonly Dictionary<int, float> PendingGas = new Dictionary<int, float>();
+
+        [HarmonyPatch(typeof(SimMessages), nameof(SimMessages.NewGameFrame))]
+        private static class VentFrame
+        {
+            private static void Postfix(float elapsed_seconds)
+            {
+                if (elapsed_seconds > 0 && PendingGas.Count > 0) PendingGas.Clear();
+            }
+        }
+
         private static StatusItem status;
         [Serialize] private PortMode mode;
         private Operational operational;
         private EnergyConsumer power;
         private Storage storage;
         private ElementConsumer intake;
+        private KBatchedAnimController ventAnim;
+        private int airflowTicks;
+        private bool overpressure;
+        private float[] room;
         private int cell, world;
         private bool boosted;
         private readonly int[] cells = new int[9];
@@ -28,9 +48,9 @@ namespace OniKit
             go.AddOrGet<Storage>().capacityKg = 1f;
             go.AddOrGet<CopyBuildingSettings>();
             go.AddOrGet<RangeVisualizer>();
-            go.AddOrGetDef<OperationalController.Def>();
             if (inlet)
             {
+                go.AddOrGetDef<OperationalController.Def>();
                 go.AddOrGet<EnergyConsumer>();
                 var consumer = go.AddOrGet<ElementConsumer>();
                 consumer.configuration = ElementConsumer.Configuration.AllGas;
@@ -73,6 +93,12 @@ namespace OniKit
             power = GetComponent<EnergyConsumer>();
             storage = GetComponent<Storage>();
             intake = GetComponent<ElementConsumer>();
+            if (intake == null)
+            {
+                ventAnim = GetComponent<KBatchedAnimController>();
+                ventAnim.Play("off");
+                room = new float[cells.Length];
+            }
             var range = GetComponent<RangeVisualizer>();
             range.RangeMin = new Vector2I(-1, -1);
             range.RangeMax = new Vector2I(1, 1);
@@ -95,7 +121,10 @@ namespace OniKit
         }
 
         internal static bool Boost(PortMode selected, float gasKg, bool powered) =>
-            selected == PortMode.PortBoost || (selected == PortMode.PortAuto && powered && gasKg >= 20f);
+            selected == PortMode.PortBoost || (selected == PortMode.PortAuto && powered && gasKg >= NormalLimit);
+
+        internal static float Room(float mass, bool boost, float pending = 0f) =>
+            Mathf.Max(0f, (boost ? BoostLimit : NormalLimit) - mass - pending);
 
         private string ModeText()
         {
@@ -160,7 +189,8 @@ namespace OniKit
         private bool Blocked(int target)
         {
             var offset = Grid.CellToXY(target) - Grid.CellToXY(cell);
-            return !Open(0, 0) || !Reachable(offset.x, offset.y);
+            return !Open(0, 0) || !Reachable(offset.x, offset.y) ||
+                (intake == null && Room(Grid.Mass[target], boosted) <= 0);
         }
 
         private int CollectCells()
@@ -191,18 +221,49 @@ namespace OniKit
             return true;
         }
 
+        private int ReceivingCells(int count)
+        {
+            int open = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int target = cells[i];
+                PendingGas.TryGetValue(target, out float pending);
+                float space = Room(Grid.Mass[target], boosted, pending);
+                if (space <= 0) continue;
+                cells[open] = target;
+                room[open++] = space;
+            }
+            bool full = count > 0 && open == 0;
+            if (overpressure != full)
+            {
+                overpressure = full;
+                GetComponent<KSelectable>().ToggleStatusItem(Db.Get().BuildingStatusItems.GasVentOverPressure, full);
+            }
+            return open;
+        }
+
         private bool Release(int count, float dt)
         {
             var gas = storage.FindFirstWithMass(GameTags.Gas, 0f);
             if (gas == null) return false;
-            var element = gas.Element;
-            storage.ConsumeAndGetDisease(element.tag, dt, out float kg, out var germs, out float kelvin);
-            if (kg <= 0) return false;
-            // 按剩余格数分摊，最后一格接收余数，不能复制气包或丢掉整数病菌。
+            // 先算出真正能排出的总量。优先填满余量不足的格子，剩余气体再均分。
+            float capacity = 0;
+            bool limited = false;
             for (int i = 0; i < count; i++)
             {
-                float mass = kg / (count - i);
-                int disease = germs.count / (count - i);
+                capacity += room[i];
+                if (room[i] < dt) limited = true;
+            }
+            if (limited) System.Array.Sort(room, cells, 0, count);
+            var element = gas.Element;
+            storage.ConsumeAndGetDisease(element.tag, Mathf.Min(dt, capacity), out float kg, out var germs, out float kelvin);
+            if (kg <= 0) return false;
+            for (int i = 0; i < count && kg > 0; i++)
+            {
+                float mass = Mathf.Min(room[i], kg / (count - i));
+                int disease = i == count - 1 ? germs.count : (int)(germs.count * (double)mass / kg);
+                PendingGas.TryGetValue(cells[i], out float pending);
+                PendingGas[cells[i]] = pending + mass;
                 SimMessages.AddRemoveSubstance(cells[i], element.id, CellEventLogger.Instance.ExhaustSimUpdate,
                     mass, kelvin, germs.idx, disease, true, -1);
                 kg -= mass;
@@ -215,7 +276,30 @@ namespace OniKit
         {
             if (intake == null && mode != PortMode.PortNormal) ApplyMode();
             int count = operational.IsOperational ? CollectCells() : 0;
-            operational.SetActive(count > 0 && (intake != null ? Pump(count) : Release(count, dt)));
+            if (intake != null)
+            {
+                operational.SetActive(count > 0 && Pump(count));
+                return;
+            }
+
+            count = ReceivingCells(count);
+            // 接通空管也满足运行条件，只有实际排出气体才启动动画和耗电。
+            bool emitted = count > 0 && Release(count, dt);
+            operational.SetActive(emitted);
+            if (emitted)
+            {
+                float speed = boosted ? 3f : 2f;
+                if (airflowTicks == 0 || ventAnim.GetPlaySpeed() != speed)
+                    ventAnim.Play("working", KAnim.PlayMode.Loop, speed);
+                // 气包之间可能短暂停供。用 5 次 200 ms 更新衔接一秒内的气流，不延长耗电。
+                airflowTicks = 5;
+            }
+            else if (airflowTicks > 0)
+            {
+                // 红灯、断电停机或堵住出口时不保留尾流。
+                airflowTicks = count > 0 ? airflowTicks - 1 : 0;
+                if (airflowTicks == 0) ventAnim.Play("off");
+            }
         }
     }
 }

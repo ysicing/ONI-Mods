@@ -1,8 +1,9 @@
-OniKit 0.6.0 · Eight new resource buildings
+OniKit 0.6.1 · Vent animation, water temperature fixes and building balance
 
-• Power · The Hydrocell Station stores up to 200 kJ with a full water tank. Separate outputs control generation and refilling.
-• Ventilation · The Ultra Pressure Vent has Normal, Boost and Auto modes. The Gas Intake has two speeds. The Xiaomi Air Purifier has three speeds for removing germs and cleaning polluted oxygen.
-• Utilities · Wall and floor AC units pair automatically with an outdoor unit for heating, cooling or automatic temperature control. Only the indoor unit needs power. No gas pipes are required.
-• Plumbing · The Mijia Dual-Core Water Purifier has one inlet and separate outlets for sterile water and drainage. Salt Water yields Brine based on salinity. Brine and Polluted Brine drain unchanged.
+• Ventilation · The vent animates with gas flow. Normal and Boost stop at 20 and 100 kg per tile respectively. Air purifier speeds remove 10%, 25% or 50% of airborne germs per second.
+• Plumbing · The purifier preserves inlet temperature and pauses if an output would freeze or boil. All regular Water leaves through the clean outlet. Power use varies from 0 to 240 W. Advanced research now matches the Desalinator.
+• Utilities · Wall units draw 240 W and reach 4 tiles. Floor units draw 360 W and reach 6 tiles. Heat transfer stops if either unit overheats.
+• Power · The Hydrocell Station uses 1 kg of Water per 50 kJ delivered, loses 1 kJ per cycle and generates 1 kDTU/s of heat. A new status shows when it needs a refill.
+• Construction · Updated materials, costs and build times for seven buildings. Six appliances can now overheat and flood. Check existing installations after upgrading.
 
 Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.

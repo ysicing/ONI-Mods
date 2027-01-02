@@ -14,11 +14,12 @@ namespace OniKit
         internal const float MinimumKelvin = 1f;
 
         // 正值为室内得热。两端共用同一个能量预算，临近设定值时按实际需要减小功率。
-        internal static float Transfer(AirMode mode, float demand, float capacity, float available, float dt)
+        internal static float Transfer(AirMode mode, float demand, float capacity, float available, float dt,
+            bool floor = false)
         {
             if (capacity <= 0 || available <= 0 || Mathf.Abs(demand) <= .5f * capacity ||
                 (mode == AirMode.AirCool && demand > 0) || (mode == AirMode.AirHeat && demand < 0)) return 0;
-            float limit = Mathf.Min(12f * dt, available);
+            float limit = Mathf.Min((floor ? 20f : 12f) * dt, available);
             return Mathf.Clamp(demand, -limit, limit);
         }
     }
@@ -34,6 +35,9 @@ namespace OniKit
         [Serialize] private float target = 295.15f;
         [Serialize] private AirMode mode;
         private int world;
+        private bool floor;
+        private PrimaryElement body;
+        private Overheatable thermal;
         private int[] exchangeCells;
         private SplitAir partner;
         private Operational operational;
@@ -55,10 +59,13 @@ namespace OniKit
             int cell = building.GetCell();
             world = Grid.WorldIdx[cell];
             // 立式机的出风口在机顶，不能从底座或隔壁格穿墙送风。
-            exchangeCells = Indoor && building.Def.HeightInCells > 1
+            floor = Indoor && building.Def.HeightInCells > 1;
+            exchangeCells = floor
                 ? new[] { Grid.OffsetCell(cell, 0, building.Def.HeightInCells - 1) }
                 : building.PlacementCells;
             operational = GetComponent<Operational>();
+            body = GetComponent<PrimaryElement>();
+            thermal = GetComponent<Overheatable>();
             anim = GetComponent<KBatchedAnimController>();
             if (channel == 0) channel = FreeChannel();
             Units.Add(this);
@@ -180,11 +187,17 @@ namespace OniKit
             anim.Play(!active ? "off" : state == "AirHeating" ? "heating" : "working", KAnim.PlayMode.Loop);
         }
 
+        // 原版过热会先损坏建筑。空调任一端达到材料修正后的过热温度就暂停换热。
+        private bool TooHot => body.Temperature >= thermal.OverheatTemperature;
+
         public void Sim1000ms(float dt)
         {
             if (!Indoor || partner == null) return;
-            string next = !Modules.Current.Resources || !operational.IsOperational || !partner.operational.IsOperational
-                ? "AirIdle" : Exchange(dt);
+            string next;
+            if (TooHot || partner.TooHot) next = "AirOverheated";
+            else if (!Modules.Current.Resources || !operational.IsOperational || !partner.operational.IsOperational)
+                next = "AirIdle";
+            else next = Exchange(dt);
             SetState(next);
             partner.SetState(next);
         }
@@ -204,9 +217,10 @@ namespace OniKit
             foreach (int c in exchangeCells) AddGas(c);
             if (!Indoor) return;
 
-            // 沿连通气体最多走四格，墙、门和真空会挡住送风。复用列表作为队列。
+            // 墙、门和真空会挡住送风。复用列表作为队列。
             int start = 0;
-            for (int depth = 0; depth < 4; depth++)
+            int radius = floor ? 6 : 4;
+            for (int depth = 0; depth < radius && start < air.Count; depth++)
             {
                 int end = air.Count;
                 for (; start < end; start++)
@@ -246,7 +260,7 @@ namespace OniKit
                 step = Mathf.Min(step, demand > 0 ? Grid.Temperature[c] - HeatExchange.MinimumKelvin :
                     Sim.MaxTemperature - Grid.Temperature[c]);
             }
-            float transfer = HeatExchange.Transfer(mode, demand, capacity, outsideCapacity * step, dt);
+            float transfer = HeatExchange.Transfer(mode, demand, capacity, outsideCapacity * step, dt, floor);
             if (transfer == 0) return "AirIdle";
 
             float ratio = Mathf.Abs(transfer) / (transfer > 0 ? heat : cool);

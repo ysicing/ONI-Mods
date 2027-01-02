@@ -156,16 +156,34 @@ namespace OniKit
         private readonly Design design;
         protected KitConfig(Kind kind) { design = Design.For(kind); }
 
+        // 过热温度为基础摄氏度，材料修正交给原版 Overheatable。旧设备沿用原配方。
+        private static (float kg, float seconds, bool refined, float overheat) Construction(Kind kind)
+        {
+            switch (kind)
+            {
+                case Kind.PressureVent: return (100, 15, true, 0);
+                case Kind.GasIntake:
+                case Kind.IndoorUnit: return (100, 20, false, 75);
+                case Kind.FloorUnit: return (150, 30, false, 75);
+                case Kind.OutdoorUnit: return (200, 30, true, 125);
+                case Kind.AirPurifier: return (100, 15, false, 75);
+                case Kind.WaterPurifier: return (200, 30, false, 75);
+                default: return (50, 5, false, 0);
+            }
+        }
+
         public override BuildingDef CreateBuildingDef()
         {
             var d = design;
+            var cost = Construction(d.Kind);
+            var materials = cost.refined ? TUNING.MATERIALS.REFINED_METALS : TUNING.MATERIALS.RAW_METALS;
             var def = BuildingTemplates.CreateBuildingDef(d.Id, d.Width, d.Height, d.Animation,
-                50, 5f, new[] { 50f }, TUNING.MATERIALS.RAW_METALS, 1600f, d.Placement,
+                50, cost.seconds, new[] { cost.kg }, materials, 1600f, d.Placement,
                 d.Group == Module.Art ? new EffectorValues(d.Light ? 10 : 20, 4) : new EffectorValues(0, 0),
                 new EffectorValues(0, 0), 0.2f);
             def.ShowInBuildMenu = Modules.Current.Enabled(d.Group);
-            def.Floodable = false;
-            def.Overheatable = false;
+            def.Floodable = def.Overheatable = cost.overheat > 0;
+            if (def.Overheatable) def.OverheatTemperature = cost.overheat + 273.15f;
             def.AudioCategory = "Metal";
             def.UtilityInputOffset = CellOffset.none;
             def.UtilityOutputOffset = CellOffset.none;
@@ -177,7 +195,8 @@ namespace OniKit
                 case Kind.WaterPurifier:
                     def.RequiresPowerInput = true;
                     def.PowerInputOffset = CellOffset.none;
-                    def.EnergyConsumptionWhenActive = 120f;
+                    // 无菌水和浓盐水允许无电通过，按来液设置实际功率。
+                    def.EnergyConsumptionWhenActive = 0f;
                     def.InputConduitType = def.OutputConduitType = ConduitType.Liquid;
                     def.UtilityInputOffset = new CellOffset(0, 1);
                     def.UtilityOutputOffset = new CellOffset(1, 1);
@@ -200,7 +219,8 @@ namespace OniKit
                 case Kind.AirPurifier:
                     def.RequiresPowerInput = true;
                     def.PowerInputOffset = CellOffset.none;
-                    def.EnergyConsumptionWhenActive = d.Indoor ? 240f : AirPurifier.LowWatts;
+                    def.EnergyConsumptionWhenActive = d.Kind == Kind.AirPurifier ? AirPurifier.LowWatts :
+                        d.Kind == Kind.FloorUnit ? 360f : 240f;
                     break;
                 case Kind.Power:
                     def.RequiresPowerOutput = true;
@@ -240,7 +260,8 @@ namespace OniKit
             switch (design.Kind)
             {
                 case Kind.PressureVent:
-                    // 普通排气不依赖电网，缺电不能让原版电力组件锁死整座建筑。
+                case Kind.WaterPurifier:
+                    // 普通排气和原液直通不依赖电网，按实际工况判断是否需要供电。
                     go.AddOrGet<NonEssentialEnergyConsumer>();
                     break;
                 case Kind.Feeder: new CreatureFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
@@ -345,9 +366,11 @@ namespace OniKit
         {
             AddWastePort(go);
             go.AddOrGet<LogicOperationalController>();
-            // 由净水器按两个出口的余量取水，保留原版供电和接管提示。
+            // 自行按来液判定供电需求，并按两个出口的余量取水。
             UnityEngine.Object.DestroyImmediate(go.GetComponent<ConduitConsumer>());
-            go.GetComponent<RequireInputs>().RequiresInputConduit = false;
+            var requirements = go.GetComponent<RequireInputs>();
+            requirements.RequiresInputConduit = false;
+            requirements.RequiresPower = false;
             go.GetComponent<RequireOutputs>().ignoreFullPipe = true;
             go.AddOrGet<DualWaterPurifier>();
             go.GetComponent<KPrefabID>().AddTag(GameTags.OverlayBehindConduits);

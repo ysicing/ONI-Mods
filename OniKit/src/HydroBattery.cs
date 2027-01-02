@@ -12,7 +12,7 @@ namespace OniKit
         internal const float Low = 35f;
         internal const float High = 95f;
         internal const float JoulesPerKg = 2000f;
-        internal const float DischargePerKg = 20000f;
+        internal const float DischargePerKg = 50000f;
 
         internal static float Capacity(float kg) => Mathf.Clamp(kg, 0f, Full) * JoulesPerKg;
         // 原版直接用容量作百分比分母。外部抽水时保留存电，水量恢复前不留充电余量。
@@ -29,7 +29,7 @@ namespace OniKit
         {
             var d = Design.For(Kind.HydroBattery);
             var def = CreateBuildingDef(d.Id, d.Width, d.Height, 60, d.Animation, 60f,
-                new[] { 800f }, TUNING.MATERIALS.REFINED_METALS, 800f, 0f, .5f,
+                new[] { 800f }, TUNING.MATERIALS.REFINED_METALS, 800f, 0f, 1f,
                 new EffectorValues(15, 3), new EffectorValues(0, 0));
             def.ShowInBuildMenu = Modules.Current.Resources;
             def.InputConduitType = ConduitType.Liquid;
@@ -74,7 +74,7 @@ namespace OniKit
             Object.DestroyImmediate(go.GetComponent<ConduitConsumer>());
             var battery = go.AddOrGet<HydroBattery>();
             battery.capacity = HydroTank.Capacity(HydroTank.Full);
-            battery.joulesLostPerSecond = 200f / 600f;
+            battery.joulesLostPerSecond = 1000f / 600f;
             base.DoPostConfigureComplete(go);
         }
 
@@ -99,6 +99,7 @@ namespace OniKit
     {
         private static readonly Operational.Flag HasWater =
             new Operational.Flag("OniKitHydroWater", Operational.Flag.Type.Requirement);
+        private static StatusItem waiting;
 
         [Serialize] private bool pipe;
         [Serialize] private bool filling;
@@ -124,6 +125,9 @@ namespace OniKit
             ports = GetComponent<LogicPorts>();
             state = GetComponent<Operational>();
             bottles = GetComponent<ManualDeliveryKG>();
+            if (waiting == null)
+                waiting = new StatusItem("OniKitHydroWaiting", T("HydroWaiting"), T("HydroSupply"), "",
+                    StatusItem.IconType.Info, NotificationType.Neutral, false, OverlayModes.None.ID);
             inlet = GetComponent<Building>().GetUtilityInputCell();
             waterMeter = new MeterController(GetComponent<KBatchedAnimController>(), "water_target",
                 "water", Meter.Offset.Infront, Grid.SceneLayer.NoLayer);
@@ -192,6 +196,7 @@ namespace OniKit
             {
                 filling = request;
                 ports.SendSignal(HydroBatteryConfig.RefillPort, filling ? 1 : 0);
+                GetComponent<KSelectable>().ToggleStatusItem(waiting, filling);
             }
         }
 

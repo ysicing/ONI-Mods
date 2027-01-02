@@ -17,7 +17,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.6.0";
+        internal const string Version = "0.6.1";
 
         public override void OnLoad(Harmony harmony)
         {

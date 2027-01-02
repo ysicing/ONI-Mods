@@ -32,7 +32,7 @@ def drawing(element):
     return "".join(ET.tostring(child, encoding="unicode") for child in element)
 
 
-def write_kanim(folder, name, sprites, states, columns, rows, slot, bounds):
+def write_kanim(folder, name, sprites, states, columns, rows, slot, bounds, *, fit_layers=False):
     # 图集坐标从左上起算。每格留两像素，防止缩放时采到旁边的图层。
     table = integer(len(sprites))
     build = b"BILD" + integer(10, len(sprites), len(sprites)) + string(name)
@@ -56,6 +56,10 @@ def write_kanim(folder, name, sprites, states, columns, rows, slot, bounds):
         for frame in sequence:
             w, h = sprites["ui"][1:] if state == "ui" else bounds
             y = 0 if state == "ui" else -h / 2
+            if fit_layers:
+                # 排气口的气流越过机身边缘。扩大裁剪框，保留原建筑锚点。
+                w = max(sprites[s][1] for s in frame)
+                h = max(sprites[s][2] for s in frame)
             anim += floats(0, y, w, h) + integer(len(frame))
             for symbol in frame:
                 code = symbol_id(symbol)
@@ -230,6 +234,29 @@ def hydro_battery(model):
     return sprites, states, bounds
 
 
+def vent_frame(sprites, frame, color, bounds):
+    # 四股气流错开喷出。沿弧线移动短线段，越靠近末端越淡。
+    trails = []
+    for angle, delay in ((-20, 0), (152, 3), (38, 6), (206, 9)):
+        step = (frame + delay) % 12
+        alpha = min(1, step / 3, (12 - step) / 5)
+        trails.append(
+            f'<g transform="rotate({angle})" opacity="{alpha}" stroke-dashoffset="{10 - step * 5}">'
+            '<path d="M13 0Q26 -1 35 -6T57 -5" stroke="#efffff" stroke-width="3.2" stroke-dasharray="15 64"/>'
+            '<path d="M17 5Q29 6 37 1T52 0" stroke="#a3efff" stroke-width="2" stroke-dasharray="9 64"/></g>')
+    # 这层覆盖两格，图集槽位仍是一格，中心对准排气口。
+    wind = "wind" + str(frame)
+    sprites[wind] = ('<g transform="translate(32 32) scale(.5)" fill="none" stroke-linecap="round">'
+                     + "".join(trails) + "</g>", 400, 400)
+    arrows = []
+    for step in (frame, (frame + 6) % 12):
+        alpha = min(1, step / 3, (12 - step) / 3)
+        arrows.append(f'<use xlink:href="#arrow" color="{color}" x="32" y="{44 - 2 * step}" opacity="{alpha}"/>')
+    name = "working" + str(frame)
+    sprites[name] = ("".join(arrows), *bounds)
+    return [wind, name, "body"]
+
+
 def appliance_art(kind, width, height):
     bounds = (200 * width, 200 * height)
     shell = f'<use xlink:href="#{kind}"/>'
@@ -238,8 +265,8 @@ def appliance_art(kind, width, height):
         angle = (frame * 15) % 90
         offset = frame % 3 - 1
         if kind == "PressureVent":
-            return "".join(f'<use xlink:href="#arrow" color="{color}" x="32" y="{y - offset * 2}"/>'
-                           for y in (27, 37))
+            return "".join(f'<use xlink:href="#arrow" color="{color}" x="32" y="{y}"/>'
+                           for y in (29, 39))
         if kind == "GasIntake":
             return (f'<use xlink:href="#rotor" transform="translate(32 32) scale(.5) rotate({angle})"/>'
                     f'<use xlink:href="#arrow" color="{color}" transform="translate(32 {32 + offset * 2}) rotate(180)"/>')
@@ -283,6 +310,9 @@ def appliance_art(kind, width, height):
     if kind == "AirPurifier":
         sequences = {"working": "#81ffc0", "medium": "#73eaff", "high": "#b4c4ff"}
     for speed, (action, tint) in enumerate(sequences.items(), 1):
+        if kind == "PressureVent":
+            states[action] = [vent_frame(sprites, i, tint, bounds) for i in range(12)]
+            continue
         frames = []
         for i in range(6):
             name = action + str(i)
@@ -338,7 +368,8 @@ def compile_art(output):
         folder.mkdir(parents=True, exist_ok=True)
         subprocess.run(["rsvg-convert", "-o", str(folder / (name + ".png"))],
                        input="".join(parts).encode(), check=True)
-        write_kanim(folder, name, sprites, states, columns, rows, (w, h), bounds)
+        write_kanim(folder, name, sprites, states, columns, rows, (w, h), bounds,
+                    fit_layers=kind == "PressureVent")
 
 
 if __name__ == "__main__":

@@ -27,8 +27,8 @@ namespace OniKit
                 case Kind.GasSink:
                 case Kind.GasSource:
                 case Kind.CanisterBin: return late ? "DirectedAirStreams" : "GasPiping";
+                case Kind.WaterPurifier: return late ? "LiquidFiltering" : "LiquidPiping";
                 case Kind.LiquidSink:
-                case Kind.WaterPurifier:
                 case Kind.LiquidSource:
                 case Kind.BottleBin: return late ? "AdvancedFiltration" : "LiquidPiping";
                 case Kind.Medicine: return late ? "MedicineIII" : "MedicineI";

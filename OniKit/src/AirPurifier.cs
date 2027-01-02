@@ -24,14 +24,14 @@ namespace OniKit
         internal static FanSpeed Next(FanSpeed current) =>
             current == FanSpeed.FanHigh ? FanSpeed.FanLow : current + 1;
 
-        // 每升一档，功率、污染氧处理量和每秒消毒比例同时翻倍。
+        // 功率、污染氧处理量和发热量每档翻倍，消毒比例单独计算。
         private int Strength => 1 << (int)speed;
         private int Radius => 2 + 2 * (int)speed;
 
         internal static int GermsToRemove(FanSpeed fan, int count)
         {
             // 向上取整，防止最后几个病菌永远留在格子里。
-            int divisor = 4 >> (int)fan;
+            int divisor = fan == FanSpeed.FanLow ? 10 : fan == FanSpeed.FanMedium ? 4 : 2;
             return count > 0 ? 1 + (count - 1) / divisor : 0;
         }
 
@@ -181,7 +181,14 @@ namespace OniKit
         public void Sim1000ms(float dt)
         {
             SampleAir();
-            operational.SetActive(Modules.Current.Resources && operational.IsOperational && Purify(dt));
+            bool active = Modules.Current.Resources && operational.IsOperational && Purify(dt);
+            operational.SetActive(active);
+            if (active)
+            {
+                // 按本机风速向建筑本体发热，不能改写所有机器共用的 BuildingDef。
+                var temperatures = GameComps.StructureTemperatures;
+                temperatures.ProduceEnergy(temperatures.GetHandle(gameObject), .25f * Strength * dt, T("AirPurifier"), dt);
+            }
         }
     }
 }

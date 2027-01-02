@@ -38,6 +38,10 @@ namespace OniKit
                     typeof(AirMode), typeof(PortMode), typeof(FanSpeed) })
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
                 foreach (var design in Design.All) Check(table.ContainsKey(design.Hint), lang + " " + design.Hint);
+                foreach (var key in new[] { "WaterTooCold", "WaterTooHot", "WaterTemperatureHint", "WaterNoPower",
+                    "WaterThrough", "AirOverheated", "HydroWaiting" })
+                    Check(table.ContainsKey(key), lang + " " + key);
+                Check(!table["WaterPurifierHint"].Contains("∶"), lang + " unsupported ratio glyph");
                 foreach (var tool in CapsuleArt.Tools)
                     Check(table.ContainsKey(new Selection { Tool = tool, Capsule = true }.Title), lang + " pod " + tool);
             }
@@ -77,7 +81,15 @@ namespace OniKit
                     int length = reader.ReadInt32();
                     for (int j = 0; j < length; j++)
                     {
-                        reader.BaseStream.Position += 16;
+                        reader.BaseStream.Position += 4;
+                        float centerY = reader.ReadSingle();
+                        float width = reader.ReadSingle();
+                        float height = reader.ReadSingle();
+                        if (d.Kind == Kind.PressureVent && state == "working")
+                            Check(width > 200 && height > 200 && centerY == -100,
+                                "vent airflow must extend beyond the grille without shifting the building");
+                        if (d.Kind == Kind.PressureVent && (state == "off" || state == "place"))
+                            Check(width == 200 && height == 200, "no airflow on idle vent or blueprint");
                         int n = reader.ReadInt32();
                         for (int k = 0; k < n; k++)
                         {
@@ -226,6 +238,13 @@ namespace OniKit
                 !GasPort.Boost(PortMode.PortAuto, 100f, false), "automatic boost needs 20 kg and power");
             Check(!GasPort.Boost(PortMode.PortNormal, 100f, true) &&
                 GasPort.Boost(PortMode.PortBoost, 0f, true), "manual settings ignore pressure");
+            Check(GasPort.Room(20f, false) == 0 && GasPort.Room(25.7f, false) == 0 &&
+                GasPort.Room(25f, true) == 75f && GasPort.Room(100f, true) == 0,
+                "exhaust respects each receiving cell's pressure limit");
+            float reserved = GasPort.Room(19.98f, false);
+            Check(Math.Abs(reserved - .02f) < .00001f && GasPort.Room(19.98f, false, reserved) == 0 &&
+                Math.Abs(GasPort.Room(19.98f, true, reserved) - 80f) < .00001f,
+                "overlapping vents share only the remaining space for the current simulation step");
             Console.WriteLine("Gas port mode cycles and automatic pressure and power limits passed");
         }
 
@@ -238,9 +257,9 @@ namespace OniKit
             Check(AirPurifier.Next(FanSpeed.FanLow) == FanSpeed.FanMedium &&
                 AirPurifier.Next(FanSpeed.FanMedium) == FanSpeed.FanHigh &&
                 AirPurifier.Next(FanSpeed.FanHigh) == FanSpeed.FanLow, "fan speed cycle");
-            Check(AirPurifier.GermsToRemove(FanSpeed.FanLow, 100) == 25 &&
-                AirPurifier.GermsToRemove(FanSpeed.FanMedium, 100) == 50 &&
-                AirPurifier.GermsToRemove(FanSpeed.FanHigh, int.MaxValue) == int.MaxValue &&
+            Check(AirPurifier.GermsToRemove(FanSpeed.FanLow, 100) == 10 &&
+                AirPurifier.GermsToRemove(FanSpeed.FanMedium, 100) == 25 &&
+                AirPurifier.GermsToRemove(FanSpeed.FanHigh, int.MaxValue) == 1073741824 &&
                 AirPurifier.GermsToRemove(FanSpeed.FanLow, 1) == 1 &&
                 AirPurifier.GermsToRemove(FanSpeed.FanHigh, 0) == 0, "airborne germ reduction");
             Console.WriteLine("Air purifier registration, three fan speeds and germ removal limits passed");
@@ -253,7 +272,9 @@ namespace OniKit
                 design.Width == 2 && design.Height == 2 && design.Placement == BuildLocationRule.OnFloor &&
                 !design.HasControls && !design.Source && !design.Sink, "inline purifier and previous save ids");
             Check(ResearchGate.Requirement(design, 1) == "LiquidPiping" &&
-                ResearchGate.Requirement(design, 2) == "AdvancedFiltration", "water purifier research");
+                ResearchGate.Requirement(design, 2) == "LiquidFiltering" &&
+                ResearchGate.Requirement(Design.For(Kind.LiquidSource), 2) == "AdvancedFiltration",
+                "only the purifier follows desalinator research");
             var polluted = new Element { id = SimHashes.DirtyWater };
             var salty = new Element { id = SimHashes.SaltWater, highTempTransitionOreID = SimHashes.Salt,
                 highTempTransitionOreMassConversion = 0.07f };
@@ -261,17 +282,29 @@ namespace OniKit
                 highTempTransitionOreMassConversion = 0.30f };
 
             foreach (var id in new[] { SimHashes.CrudeOil, SimHashes.SugarWater, SimHashes.Steam })
-                Check(DualWaterPurifier.WasteFraction(new Element { id = id }, brine, polluted, out _) == 0,
+                Check(DualWaterPurifier.WasteFraction(new Element { id = id }, brine, polluted, out _) < 0,
                     $"reject {id}");
-            foreach (var id in new[] { SimHashes.Water, SimHashes.DirtyWater })
-            {
-                double ratio = DualWaterPurifier.WasteFraction(new Element { id = id }, brine, polluted, out var tail);
-                Check(tail == polluted && ratio == 0.2, $"non-saline water keeps 80/20 split for {id}");
-                CheckSplit(ratio, 10, 1, 10, 10, 8, 2);
-                CheckSplit(ratio, 8, 1, 0.3f, 10, 0.3f, 0.075f);
-                Check(DualWaterPurifier.Split(0.1f, 1, 10, 10, ratio, out _, out _) == 0.1f,
-                    "small packet cleared in one update");
-            }
+            var water = new Element { id = SimHashes.Water, lowTemp = 272.5f, highTemp = 372.5f };
+            Check(DualWaterPurifier.WasteFraction(water, brine, polluted, out var drain) == 0 && drain == null,
+                "clean water needs no waste outlet capacity");
+            CheckSplit(0, 10, 1, 10, 0, 10, 0);
+            CheckSplit(0, 10, 1, .3f, 0, .3f, 0);
+            Check(DualWaterPurifier.Watts(SimHashes.Water, 0) == 0 &&
+                DualWaterPurifier.Watts(SimHashes.Water, 1) == 60 &&
+                DualWaterPurifier.Watts(SimHashes.DirtyWater, 0) == 120 &&
+                DualWaterPurifier.Watts(SimHashes.SaltWater, 10) == 240 &&
+                DualWaterPurifier.Watts(SimHashes.Brine, 5) == 0 &&
+                DualWaterPurifier.Watts(SimHashes.MurkyBrine, 5) == 0, "power follows actual treatment");
+            Check(DualWaterPurifier.TemperatureIssue(272.5f, water) == "WaterTooCold" &&
+                DualWaterPurifier.TemperatureIssue(372.5f, water) == "WaterTooHot" &&
+                DualWaterPurifier.TemperatureIssue(272.51f, water) == null &&
+                DualWaterPurifier.TemperatureIssue(372.49f, water) == null, "phase boundaries are exclusive");
+            double pollutedRatio = DualWaterPurifier.WasteFraction(polluted, brine, polluted, out var dirtyTail);
+            Check(dirtyTail == polluted && pollutedRatio == 0.2, "polluted water keeps 80/20 split");
+            CheckSplit(pollutedRatio, 10, 1, 10, 10, 8, 2);
+            CheckSplit(pollutedRatio, 8, 1, 0.3f, 10, 0.3f, 0.075f);
+            Check(DualWaterPurifier.Split(0.1f, 1, 10, 10, pollutedRatio, out _, out _) == 0.1f,
+                "small packet cleared in one update");
             foreach (var id in new[] { SimHashes.Brine, SimHashes.MurkyBrine })
             {
                 var raw = new Element { id = id };
@@ -295,9 +328,9 @@ namespace OniKit
             Check(Math.Abs(DualWaterPurifier.WasteFraction(salty, brine, polluted, out _) - 0.2) < 0.000001,
                 "modified salinity changes the brine yield");
             brine.highTempTransitionOreMassConversion = 0f;
-            Check(DualWaterPurifier.WasteFraction(salty, brine, polluted, out _) == 0,
+            Check(DualWaterPurifier.WasteFraction(salty, brine, polluted, out _) < 0,
                 "invalid brine definition stops conversion");
-            Console.WriteLine("Water purifier salinity, brine bypass, 80/20 fresh water and pipe limits passed");
+            Console.WriteLine("Water purifier power, phase limits, clean water, 80/20 polluted water, salinity and bypass passed");
         }
 
         private static void CheckSplit(double fraction, float input, float dt, float pureRoom, float wasteRoom,
@@ -360,7 +393,9 @@ namespace OniKit
                 ResearchGate.Requirement(floor, level)), "indoor units unlock together");
             Check((int)Kind.HydroBattery == 31 && Design.For(Kind.GasIntake).Category == "HVAC" &&
                 ResearchGate.Requirement(Design.For(Kind.PressureVent), 1) == "ImprovedGasPiping", "vent catalog");
-            Check(HeatExchange.Transfer(AirMode.AirAuto, -48, 4, 50, 1) == -12 &&
+            Check(HeatExchange.Transfer(AirMode.AirAuto, -48, 4, 50, 1, true) == -20 &&
+                HeatExchange.Transfer(AirMode.AirHeat, 48, 4, 50, .5f, true) == 10 &&
+                HeatExchange.Transfer(AirMode.AirAuto, -48, 4, 50, 1) == -12 &&
                 HeatExchange.Transfer(AirMode.AirAuto, 48, 4, 5, 1) == 5 &&
                 HeatExchange.Transfer(AirMode.AirHeat, 4, 2, 50, 1) == 4, "bounded heat transfer");
             Check(HeatExchange.Transfer(AirMode.AirAuto, 1, 2, 50, 1) == 0 &&
@@ -368,7 +403,7 @@ namespace OniKit
                 HeatExchange.Transfer(AirMode.AirCool, 10, 2, 50, 1) == 0 &&
                 HeatExchange.Transfer(AirMode.AirCool, -10, 2, 0, 1) == 0, "thermostat, direction and vacuum");
             Check((int)Kind.Heater == 30 && Design.For(Kind.HydroBattery).Relative == "BatterySmart", "power catalog");
-            Check(HydroTank.Capacity(0) == 0 && HydroTank.Capacity(50) == 100000 &&
+            Check(HydroTank.DischargePerKg == 50000f && HydroTank.Capacity(0) == 0 && HydroTank.Capacity(50) == 100000 &&
                 HydroTank.Capacity(101) == 200000, "water-limited energy");
             Check(HydroTank.EffectiveCapacity(0, 0) > 0 && HydroTank.EffectiveCapacity(0, 600) == 600 &&
                 HydroTank.EffectiveCapacity(20, 60000) == 60000 && HydroTank.EffectiveCapacity(50, 60000) == 100000,
