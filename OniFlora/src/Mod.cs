@@ -11,7 +11,7 @@ namespace OniFlora
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.3.0";
+        internal const string Version = "0.4.0";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -59,7 +59,7 @@ namespace OniFlora
 
     [ModInfo(null, null, collapse: true)]
     [ConfigFile("settings.json", IndentOutput: true, SharedConfigLocation: true)]
-    internal sealed class Settings : IOptions
+    internal sealed partial class Settings : IOptions
     {
         internal static Settings Current { get; private set; } = new Settings();
         internal const int DefaultLight = 1000;
@@ -289,6 +289,7 @@ namespace OniFlora
                 case Species.OxygenPod: return OxygenPodTemperature;
                 case Species.RescueBloom: return RescueBloomTemperature;
                 case Species.CarbonLily: return CarbonLilyTemperature;
+                case Species.CloudBloom: return CloudBloomTemperature;
                 case Species.SunTwin: return SunTwinTemperature;
                 case Species.MoonTwin: return MoonTwinTemperature;
                 case Species.RoamingMoss: return RoamingMossTemperature;
@@ -310,27 +311,38 @@ namespace OniFlora
         internal void Validate()
         {
             // 手改 JSON 也要遵守选项面板的范围。只重置无效字段，保留旧版已经保存的速率。
-            var defaults = new Settings();
-            foreach (var property in typeof(Settings).GetProperties())
+            ValidateFields(this, new Settings());
+            if (LeafStart >= BudStart) BudStart = LeafStart + 1;
+            if (LeafYield > BudYield) BudYield = LeafYield;
+            if (DawnMinPressure > DawnMaxPressure) DawnMinPressure = DawnMaxPressure;
+            if (PodReleaseBelow > PodStoreAbove) PodReleaseBelow = PodStoreAbove;
+            if (RescueRecovery <= RescueThreshold) RescueRecovery = RescueThreshold + 1;
+            if (MossSpreadBelow > MossRestAbove) MossSpreadBelow = MossRestAbove;
+        }
+
+        private static void ValidateFields(object settings, object defaults)
+        {
+            foreach (var property in settings.GetType().GetProperties())
             {
-                var value = property.GetValue(this);
+                var value = property.GetValue(settings);
+                if (value is Cultivation culture)
+                {
+                    ValidateFields(culture, property.GetValue(defaults));
+                    continue;
+                }
                 if (property.PropertyType == typeof(TemperatureRange))
                 {
                     if (value is TemperatureRange range && range.Valid) continue;
                 }
-                else
+                else if (value != null)
                 {
                     var limit = (LimitAttribute)Attribute.GetCustomAttribute(property, typeof(LimitAttribute));
                     if (limit == null) continue;
                     double number = Convert.ToDouble(value);
                     if (number >= limit.Minimum && number <= limit.Maximum) continue;
                 }
-                property.SetValue(this, property.GetValue(defaults));
+                property.SetValue(settings, property.GetValue(defaults));
             }
-            if (DawnMinPressure > DawnMaxPressure) DawnMinPressure = DawnMaxPressure;
-            if (PodReleaseBelow > PodStoreAbove) PodReleaseBelow = PodStoreAbove;
-            if (RescueRecovery <= RescueThreshold) RescueRecovery = RescueThreshold + 1;
-            if (MossSpreadBelow > MossRestAbove) MossSpreadBelow = MossRestAbove;
         }
 
         public IEnumerable<IOptionsEntry> CreateOptions() => Array.Empty<IOptionsEntry>();

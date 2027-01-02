@@ -21,6 +21,9 @@ namespace OniFlora
         private bool removed;
         private KAnimControllerBase anim;
         private PrimaryElement body;
+        private FloraGrowth growth;
+        private WiltCondition wilt;
+        private Storage farmStorage;
         [Serialize] private string clip;
         [Serialize] private string phase = "Resting";
         private LightEmitter starterLight;
@@ -50,6 +53,8 @@ namespace OniFlora
             cell = Grid.PosToCell(gameObject);
             anim = GetComponent<KBatchedAnimController>();
             body = GetComponent<PrimaryElement>();
+            growth = GetComponent<FloraGrowth>();
+            if (Kind == Species.CloudBloom) wilt = GetComponent<WiltCondition>();
             // 共享编码器默认 5 帧/秒。朝株的 48 帧微光按 15 帧/秒播放，完整循环 3.2 秒。
             if (Kind == Species.SunTwin) anim.PlaySpeedMultiplier = 3f;
             // 旧存档的伴生动画还包含上下两位。读档时只保留右（1）和左（2），暂停时也显示正确。
@@ -60,6 +65,7 @@ namespace OniFlora
                 paired = links != 0;
                 clip = "link" + links;
             }
+            if (!growth.Mature) clip = growth.Pose("idle");
             if (!string.IsNullOrEmpty(clip)) anim.Play(clip, KAnim.PlayMode.Loop);
             Subscribe((int)GameHashes.Uprooted, Remove);
             Subscribe((int)GameHashes.Died, Remove);
@@ -116,6 +122,7 @@ namespace OniFlora
         private void Show(string mode, string animation = "idle")
         {
             phase = mode;
+            animation = growth.Pose(animation);
             if (clip == animation) return;
             clip = animation;
             anim.Play(animation, KAnim.PlayMode.Loop);
@@ -152,15 +159,42 @@ namespace OniFlora
                 Show(range.Active(celsius) ? "Wilted" : "ColdOrHot", pose);
                 return;
             }
+            if (Kind == Species.CloudBloom)
+            {
+                CloudStep(dt);
+                return;
+            }
+            if (Kind == Species.CarbonLily)
+            {
+                Scrub(dt);
+                return;
+            }
+            if (Kind == Species.RoamingMoss)
+            {
+                MossOxygen(dt);
+                return;
+            }
+            if (Kind == Species.SunTwin && !growth.Mature && !Habitat.Day(cell))
+            {
+                Show("Resting");
+                return;
+            }
+            if (!Grow(dt, out float efficiency)) return;
             switch (Kind)
             {
-                case Species.OxygenPod: Store(dt); break;
-                case Species.RescueBloom: Rescue(dt); break;
-                case Species.CarbonLily: Scrub(dt); break;
+                case Species.OxygenPod: Store(dt * efficiency); break;
+                case Species.RescueBloom: Rescue(dt, efficiency); break;
                 case Species.SunTwin:
-                case Species.MoonTwin: Twins(dt); break;
-                case Species.RoamingMoss: MossOxygen(dt); break;
+                case Species.MoonTwin: Twins(dt * efficiency); break;
             }
+        }
+
+        private bool Grow(float dt, out float efficiency)
+        {
+            efficiency = growth.Grow(dt);
+            if (efficiency > 0) return true;
+            Show("Growing");
+            return false;
         }
 
         private void Emit(int outlet, float kg)
@@ -188,13 +222,16 @@ namespace OniFlora
         internal string Activity()
         {
             if (phase == "WrongLiquid" && House != null && House.Basin == null) return T("AwaitWater");
-            return phase == "CarbonLimited" ? T(phase, Settings.Current.LowCarbonPercent) : T(phase);
+            return T(phase);
         }
 
         private string Status()
         {
             var s = Settings.Current;
-            string mode = Activity();
+            if (Kind == Species.SunTwin || Kind == Species.MoonTwin)
+                return growth.Summary(PairEfficiency(phase == "CarbonLimited")) + "\n" +
+                    T(paired ? "Paired" : "Alone") + " · " + Activity();
+            string mode = growth.Summary() + "\n" + Activity();
             switch (Kind)
             {
                 case Species.OxygenPod:
@@ -202,10 +239,8 @@ namespace OniFlora
                 case Species.RescueBloom:
                     return mode + "\n" + T("Charges", Math.Max(0, s.RescueUses - UsedCharges), Mass(rescueOutput));
                 case Species.CarbonLily:
+                case Species.CloudBloom:
                     return mode + "\n" + T("CarbonTotal", Mass(taken)) + "\n" + T("Total", Mass(made));
-                case Species.SunTwin:
-                case Species.MoonTwin:
-                    return (paired ? T("Paired") : T("Alone", s.UnpairedPercent)) + "\n" + mode;
                 case Species.RoamingMoss:
                     return mode + "\n" + T("Coverage", moss?.Count ?? 0, s.MossLimit);
                 case Species.WaterLily:

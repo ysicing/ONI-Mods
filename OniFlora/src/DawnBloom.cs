@@ -28,6 +28,8 @@ namespace OniFlora
         private bool removed;
         private LightEmitter starterLight;
         private BloomState? state;
+        private FloraGrowth growth;
+        private string pose;
         private static StatusItem status;
         private HandleVector<Game.ComplexCallbackInfo<Sim.MassEmittedCallback>>.Handle oxygenCallback;
 
@@ -53,6 +55,7 @@ namespace OniFlora
             cell = Grid.PosToCell(gameObject);
             animation = GetComponent<KBatchedAnimController>();
             body = GetComponent<PrimaryElement>();
+            growth = GetComponent<FloraGrowth>();
             Subscribe((int)GameHashes.Uprooted, RemovePlant);
             Subscribe((int)GameHashes.Died, RemovePlant);
             starterLight = Habitat.Illuminate(cell, StarterLux);
@@ -95,7 +98,7 @@ namespace OniFlora
 
         private bool Open(int target) => Habitat.Air(target) && Grid.WorldIdx[cell] == Grid.WorldIdx[target];
 
-        private void UpdateState()
+        private void UpdateState(float dt = 0)
         {
             var clock = GameClock.Instance;
             if (cycle != clock.GetCycle())
@@ -121,25 +124,25 @@ namespace OniFlora
             else if (!Open(cell) || !Habitat.Air(Grid.CellAbove(cell))) next = BloomState.Wilted;
             else next = Evaluate(Habitat.Day(cell, House), Habitat.Pressure(cell), Habitat.Mass(cell, SimHashes.Oxygen),
                 Grid.Mass[cell]);
-            if (state == next) return;
+            if (next == BloomState.Producing) growth.Grow(dt);
+            string art = growth.Pose(next == BloomState.Producing ? "day" :
+                next == BloomState.Breathing ? "night" : "wilt");
+            if (state == next && pose == art) return;
             state = next;
+            pose = art;
+            animation.Play(art, KAnim.PlayMode.Loop);
             if (next == BloomState.Producing || next == BloomState.Breathing)
-            {
                 gameObject.RemoveTag(GameTags.Wilting);
-                animation.Play(next == BloomState.Producing ? "day" : "night", KAnim.PlayMode.Loop);
-            }
             else
-            {
                 gameObject.AddTag(GameTags.Wilting);
-                animation.Play("wilt", KAnim.PlayMode.Loop);
-            }
         }
 
         public void Sim200ms(float dt)
         {
             if (removed) return;
-            UpdateState();
-            if (removed) return;
+            UpdateState(dt);
+            if (removed || growth.Efficiency <= 0) return;
+            dt *= growth.Efficiency;
             var settings = Settings.Current;
             if (state == BloomState.Producing)
             {
@@ -213,13 +216,15 @@ namespace OniFlora
         {
             switch (state)
             {
-                case BloomState.Producing: return T("Producing", Settings.Current.OxygenProduced);
-                case BloomState.Breathing: return T("Breathing", Settings.Current.OxygenConsumed);
+                case BloomState.Producing: return growth.Efficiency <= 0 ? T("Growing") :
+                    T("Producing", Math.Round(Settings.Current.OxygenProduced * growth.Efficiency, 2));
+                case BloomState.Breathing: return growth.Efficiency <= 0 ? T("Resting") :
+                    T("Breathing", Math.Round(Settings.Current.OxygenConsumed * growth.Efficiency, 2));
                 default: return T(state.ToString());
             }
         }
 
-        private string Status() => Activity() + "\n" + T("Total", GameUtil.GetFormattedMass(produced));
+        private string Status() => growth.Summary() + "\n" + Activity() + "\n" + T("Total", GameUtil.GetFormattedMass(produced));
 
         private string Tooltip()
         {

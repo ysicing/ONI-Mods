@@ -9,7 +9,7 @@ namespace OniFlora
     internal enum Species
     {
         DawnBloom, OxygenPod, RescueBloom, CarbonLily, SunTwin, MoonTwin, RoamingMoss,
-        WaterLily, OxygenGrass, SaltAlgae, GermMoss
+        WaterLily, OxygenGrass, SaltAlgae, GermMoss, CloudBloom
     }
 
     public sealed class DawnBloomConfig : IMultiEntityConfig
@@ -28,6 +28,8 @@ namespace OniFlora
                 case Species.RescueBloom: return T("RescueBloomDesc", s.RescueRadius, s.RescueThreshold,
                     s.RescueRecovery, s.RescueSeconds, s.RescueMass, s.RescueMaxPressure);
                 case Species.CarbonLily: return T("CarbonLilyDesc", s.LilyMinCarbon, s.LilyMaxOxygen, s.LilyMaxPressure);
+                case Species.CloudBloom: return T("CloudBloomDesc", s.CloudMinCarbon, s.CloudCarbon,
+                    s.CloudOxygen, s.CloudMaxPressure);
                 case Species.SunTwin: return T("SunTwinDesc", s.UnpairedPercent, s.LowCarbonPercent, s.SunMaxPressure);
                 case Species.MoonTwin: return T("MoonTwinDesc", s.UnpairedPercent);
                 case Species.RoamingMoss: return T("RoamingMossDesc", s.MossSpreadBelow, s.MossLimit,
@@ -45,6 +47,7 @@ namespace OniFlora
         {
             var s = Settings.Current;
             if (kind == Species.DawnBloom) return T("Care", s.DawnMinPressure, s.DawnMaxPressure, s.NightReserve);
+            if (kind == Species.CloudBloom) return T("CloudCare", s.CloudWater, s.CloudDirt);
             return T(IsAquatic(kind) ? "WaterCare" : "LandCare");
         }
 
@@ -63,14 +66,15 @@ namespace OniFlora
         {
             string id = IdFor(kind);
             string art = "oniflora_" + kind.ToString().ToLowerInvariant();
-            int height = kind == Species.WaterLily ? 2 : 1;
+            int height = kind == Species.CloudBloom ? 3 : kind == Species.WaterLily ? 2 : 1;
             var animation = Assets.GetAnim(art + "_kanim");
             var plant = EntityTemplates.CreatePlacedEntity(id, NameOf(kind), Description(kind), 1f,
                 animation, "idle_full", Grid.SceneLayer.BuildingFront, 1, height, default(EffectorValues));
             if (kind == Species.DawnBloom || kind == Species.RescueBloom || kind == Species.CarbonLily
-                || kind == Species.SunTwin || kind == Species.RoamingMoss || kind == Species.OxygenGrass)
+                || kind == Species.SunTwin || kind == Species.RoamingMoss || kind == Species.OxygenGrass
+                || kind == Species.CloudBloom)
                 plant.AddTag(GameTags.PlantProducesOxygen);
-            // 没有作物生长周期，野生与栽培的交换速率相同。
+            if (kind == Species.CloudBloom) ConfigureCloud(plant);
             plant.AddTag(GameTags.Plant);
             plant.AddOrGet<OccupyArea>().objectLayers = new[] { ObjectLayer.Building };
             plant.AddOrGet<ReceptacleMonitor>();
@@ -78,6 +82,7 @@ namespace OniFlora
             if (!IsAquatic(kind)) plant.AddOrGet<DrowningMonitor>();
             plant.AddOrGet<Prioritizable>();
             plant.AddOrGet<Uprootable>();
+            plant.AddOrGet<FloraGrowth>().Kind = kind;
             if (kind == Species.DawnBloom) plant.AddOrGet<DawnBloom>();
             else plant.AddOrGet<ColonyPlant>().Kind = kind;
 
@@ -108,6 +113,26 @@ namespace OniFlora
         public void OnPrefabInit(GameObject inst) { }
         public void OnSpawn(GameObject inst) { }
 
+        private static void ConfigureCloud(GameObject plant)
+        {
+            var s = Settings.Current;
+            var t = s.CloudBloomTemperature;
+            // 沿用氧齿蕨的耕种任务、农砖库存和缺料监测。多年生植株没有可收割的作物。
+            EntityTemplates.ExtendEntityToBasicPlant(plant, (Crop.CropVal)null, t.Freeze + 273.15f,
+                t.Minimum + 273.15f, t.Maximum + 273.15f, t.Overheat + 273.15f,
+                new[] { SimHashes.CarbonDioxide }, pressure_sensitive: false, can_tinker: false,
+                require_solid_tile: false, should_grow_old: false,
+                baseTraitId: IdFor(Species.CloudBloom) + "Original", baseTraitName: NameOf(Species.CloudBloom));
+            if (s.CloudWater > 0)
+                EntityTemplates.ExtendPlantToIrrigated(plant, new PlantElementAbsorber.ConsumeInfo {
+                    tag = SimHashes.Water.CreateTag(), massConsumptionRate = s.CloudWater / Constants.SECONDS_PER_CYCLE
+                });
+            if (s.CloudDirt > 0)
+                EntityTemplates.ExtendPlantToFertilizable(plant, new[] { new PlantElementAbsorber.ConsumeInfo {
+                    tag = SimHashes.Dirt.CreateTag(), massConsumptionRate = s.CloudDirt / Constants.SECONDS_PER_CYCLE
+                } });
+        }
+
         private static void AlignGroundSeed(GameObject seed)
         {
             // 旧存档的探索种子以圆心贴地生成，原版重力不会将已嵌入地面的种子抬起。
@@ -133,6 +158,17 @@ namespace OniFlora
         {
             if (!Grid.IsValidCell(cell)) return false;
             var component = Assets.GetPrefab(plant)?.GetComponent<ColonyPlant>();
+            if (component != null && component.Kind == Species.CloudBloom)
+            {
+                if (!Grid.IsCellOffsetValid(cell, 0, 2)) return false;
+                for (int y = 0; y < 3; y++)
+                {
+                    int target = Grid.OffsetCell(cell, 0, y);
+                    if (Grid.WorldIdx[target] != Grid.WorldIdx[cell] || !Habitat.Free(target) || !Habitat.Air(target))
+                        return false;
+                }
+                return true;
+            }
             if (component == null || !IsAquatic(component.Kind)) return true;
             var liquid = Grid.Element[cell];
             if (!liquid.IsLiquid) return false;

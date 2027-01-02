@@ -15,6 +15,7 @@ COLORS = {
     "OxygenGrass": ("#7bea87", "#118690", "#bdffff"),
     "SaltAlgae": ("#e3a6fb", "#725099", "#d4f6ff"),
     "GermMoss": ("#59e7df", "#285e9c", "#e5ffa2"),
+    "CloudBloom": ("#86e7df", "#4658a1", "#fff4a9"),
 }
 INK = "#2b223c"
 LINK_FRAMES = 48
@@ -263,7 +264,93 @@ def moss_states(sprites, states):
         states["wall_" + side] = [[f"wall_{side}0_0"]]
 
 
+def cloud_bloom(stage, active=False, t=0):
+    # 花冠和根系各占一格，中段弯茎承托两层叶片。幼株先抽叶，再从节间抽出花茎。
+    base = oval(48, 282, 38, 4, "#332440", 0)
+    for x, angle, size in ((47, -69, .84), (48, 57, .97), (51, 16, .7)):
+        base += leaf(x, 282, angle, size, "#8bd692")
+    if stage == 0:
+        return base
+    stem = "M48 277C22 223 73 195 50 153"
+    if stage > 1:
+        stem += "S32 107 49 78"
+    art = path(stem, "none", 14) + path(stem, "none", 8, "#3c9e88")
+    art += path("M43 262Q37 243 46 225M53 196Q57 185 54 172", "none", 2.4, "#daffb7")
+    for x, y, angle, width, length in ((43, 260, 41, 1.06, 1.42), (41, 245, -29, 1.03, 1.5),
+                                       (55, 202, 33, .95, 1.41), (52, 175, -43, 1.02, 1.48),
+                                       (50, 162, 25, .93, 1.42)):
+        art += leaf(x, y, angle, width, "#52b6a2" if angle < 0 else "#8fdaa2", length)
+    if stage == 1:
+        return art + base
+    art += leaf(41, 131, -42, .87, "#59cbab", 1.3) + leaf(41, 124, 49, .96, "#83db9e", 1.48)
+    art += leaf(43, 94, -56, .71) + leaf(46, 95, 56, .72)
+    pulse = math.sin(t * math.tau)
+    if stage == 2 or not active:
+        bud = path("M0 0C-22-4-26-27-3-50Q24-33 18-13Q14-3 0 0Z", "#666ac2")
+        bud += path("M-15-29Q7-18 0 0Q-21-3-15-29Z", "#92e5dd", 2.5)
+        bud += path("M1-45Q9-39 11-32", "none", 3, "#f6eaff")
+        art += group(bud, "translate(49 80) scale(.75)" if stage == 2 else "translate(49 80) rotate(28)")
+    else:
+        # 由深到浅叠放的云瓣，露出三枚金色花药。气泡从花心上升，根部的暗色小泡收拢。
+        corolla = ""
+        for angle, size, color in ((-53, .94, "#766dcb"), (52, .91, "#7062b9"), (-24, 1.08, "#a4baf8"),
+                                   (24, 1, "#94dff9"), (0, 1.12, "#e5f9ff")):
+            petal = path("M0 0Q-19-13-12-31C-18-42-2-51 4-42Q18-42 13-28Q20-15 0 0Z", color)
+            petal += path("M-5-32Q-6-38-1-38", "none", 3, "#fffefa")
+            corolla += group(petal, f"rotate({angle + pulse * angle * .03}) scale({size})")
+        for x, y in ((-13, -24), (10, -27), (-2, -33)):
+            corolla += path(f"M0 0L{x} {y}", "none", 3)
+            corolla += oval(x, y, 5, 6, "#ffca64", 2.4)
+        corolla += path("M-32-22Q-20-23-15-11Q-6-19 1-9Q10-20 17-12L31-22Q28 1 7 4L-3 8Q-27 5-32-22Z", "#74dedc")
+        corolla += path("M-19-11L-14-6M7-3L13-7", "none", 3, "#eaffdf")
+        art += group(corolla, f"translate(48 {81 + pulse * 1.4})") + bubbles(t)
+        for side in (-1, 1):
+            f = (t + side * .25) % 1
+            art += oval(48 + side * (40 - 20 * f), 246 + 25 * f, 5 - 4 * f, 5 - 4 * f, "#907b97", 1.8)
+    return art + base
+
+
+def juvenile(kind, stage):
+    if kind == "CloudBloom":
+        return cloud_bloom(stage)
+    light, dark, accent = COLORS.get(kind, ("#71d4f7", "#2483ab", "#ffeb87"))
+    if kind in ("RoamingMoss", "GermMoss"):
+        art = ""
+        for i, x in enumerate((48, 29, 64, 15, 79)[:1 + 2 * stage]):
+            y = 81 if i else 76 - 4 * stage
+            art += oval(x, y, 12, 10, dark if i % 2 else light, 2.4)
+            art += leaf(x, y - 3, 23 if i % 2 else -22, .34, accent if stage == 2 else light)
+        return art
+    if kind in ("OxygenGrass", "SaltAlgae"):
+        return "".join(leaf(48 + i * 8, 91, i * 15, .65, light if i % 2 else dark,
+                            .85 + stage * .53 - abs(i) * .12) for i in range(-stage, stage + 2))
+    y = 186 if kind == "WaterLily" else 90
+    art = oval(48, y, 17 + stage * 7, 3, "#32263d", 0)
+    color = light if kind in ("CarbonLily", "WaterLily") else "#74dba2"
+    art += leaf(48, y, -57, .53 + stage * .19, color) + leaf(49, y, 47, .62 + stage * .16, "#53b895")
+    if stage == 0:
+        return art
+    if kind == "WaterLily":
+        for x in (39, 55):
+            art += path(f"M{x} 182Q{x - 6} 145 48 91", "none", 3, dark)
+        y = 90
+        art += oval(48, y, 17 + 9 * stage, 5, color)
+    art += leaf(47, y, -20, .81, color) + leaf(49, y, 28, .72, "#a2e293")
+    if stage == 2:
+        art += path(f"M48 {y}Q57 60 46 49", "none", 7)
+        art += path(f"M48 {y}Q57 60 46 49", "none", 3, "#69cea0")
+        if kind == "OxygenPod":
+            art += oval(46, 42, 13, 17, light) + oval(42, 36, 3, 5, accent, 0)
+        else:
+            petal = accent if kind in ("WaterLily", "CarbonLily") else light
+            art += flower(46, 48, petal, dark, 4, .82, False)
+            art += path("M46 53Q31 52 31 39L43 46L47 40L51 46L61 40Q60 52 46 53Z", color, 2)
+    return art
+
+
 def draw(kind, active=True, t=0, variant=-1):
+    if kind == "CloudBloom":
+        return cloud_bloom(3, active, t)
     light, dark, accent = COLORS[kind]
     pulse = math.sin(math.tau * t)
     green = "#60cf9d"
@@ -388,8 +475,8 @@ def compile_species(root, kind, name, encode, seed=False):
     folder = root / name
     folder.mkdir(parents=True, exist_ok=True)
     light, dark, accent = COLORS[kind]
-    tall = kind == "WaterLily" and not seed
-    bounds = (80, 80) if seed else (200, 400 if tall else 200)
+    tiles = 1 if seed else {"WaterLily": 2, "CloudBloom": 3}.get(kind, 1)
+    bounds = (80, 80) if seed else (200, 200 * tiles)
     if seed:
         icon = (
             leaf(42, 49, -48, 0.87, light) + oval(52, 57, 27, 28, dark) + oval(48, 54, 20, 23, light, 2)
@@ -408,6 +495,8 @@ def compile_species(root, kind, name, encode, seed=False):
         add("object", icon)
     else:
         add("idle", draw(kind, False))
+        for i, stage in enumerate(("seedling", "leafing", "budding")):
+            add(stage, juvenile(kind, i))
         add("icon", icon)
         states["idle_full"] = states["place"] = [["icon"]]
         if kind in ("SunTwin", "MoonTwin"):
@@ -429,25 +518,30 @@ def compile_species(root, kind, name, encode, seed=False):
                 symbol = "f" + str(i)
                 sprites[symbol] = (draw(kind, t=i / 10), *bounds)
                 states["active"].append([symbol])
-    cols = 2 if seed else max(4, math.ceil(math.sqrt(len(sprites))))
+    cols = 2 if seed else max(4, math.ceil(math.sqrt(len(sprites) * tiles)))
     rows = math.ceil(len(sprites) / cols)
+    # 高株按格保留相同的纵向采样密度，避免在游戏里把花冠和细茎拉糊。
     slot = 196
+    slot_height = 192 * tiles + 4
     sheet = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{cols * slot}" height="{rows * slot}" stroke-linejoin="round" stroke-linecap="round">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{cols * slot}" height="{rows * slot_height}" stroke-linejoin="round" stroke-linecap="round">'
     ]
     if kind == "SunTwin" and not seed:
         sheet.append(GLOW)
     for i, (art, w, h) in enumerate(sprites.values()):
         width = 192 if w == 400 else 96
-        height = 192 if h == 400 else 96
+        height = 96 * tiles
+        if h == 184 and tiles > 1:
+            # 图标从纹理格中央取正方形，完整植株按高度居中。
+            art = group(art, f"translate(48 {height / 2}) scale({1 / tiles}) translate(-48 {-height / 2})")
         sheet.append(
-            f'<svg x="{i % cols * slot + 2}" y="{i // cols * slot + 2}" width="192" height="192" viewBox="0 0 {width} {height}" preserveAspectRatio="none">{art}</svg>'
+            f'<svg x="{i % cols * slot + 2}" y="{i // cols * slot_height + 2}" width="192" height="{192 * tiles}" viewBox="0 0 {width} {height}" preserveAspectRatio="none">{art}</svg>'
         )
     sheet.append("</svg>")
     subprocess.run(
         ["rsvg-convert", "-o", str(folder / (name + ".png"))], input="".join(sheet).encode(), check=True
     )
-    encode(folder, name, sprites, states, cols, rows, (slot, slot), bounds)
+    encode(folder, name, sprites, states, cols, rows, (slot, slot_height), bounds)
 
 
 def compile_all(root, encode):

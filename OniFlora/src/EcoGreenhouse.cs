@@ -155,6 +155,7 @@ namespace OniFlora
             var planter = new Ref<EcoGreenhouse>(this);
             if (kind == Species.DawnBloom) plant.GetComponent<DawnBloom>().Planter = planter;
             else plant.GetComponent<ColonyPlant>().Planter = planter;
+            FloraGrowth.Sow(plant);
             seed.GetComponent<RescueSeed>()?.Restore(plant);
             storage.ConsumeIgnoringDisease(tag, seed.GetComponent<PrimaryElement>().MassPerUnit);
             orders[slot] = Empty;
@@ -215,7 +216,9 @@ namespace OniFlora
             var plant = plants[slot];
             if (plant == null) return T("GardenBed", label, T("FreeBed"));
             string activity = plant.GetComponent<ColonyPlant>()?.Activity() ?? plant.GetComponent<DawnBloom>().Activity();
-            return T("GardenBed", label, plant.GetProperName()) + " · " + activity;
+            var growth = plant.GetComponent<FloraGrowth>();
+            return T("GardenBed", label, plant.GetProperName()) + " · " + activity
+                + (growth.Mature ? "" : "\n" + growth.Summary());
         }
 
         private string Status() => SlotStatus(Land) + "\n" + SlotStatus(Water);

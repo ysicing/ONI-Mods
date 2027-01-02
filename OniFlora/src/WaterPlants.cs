@@ -97,6 +97,7 @@ namespace OniFlora
                     return;
                 }
             }
+            if (!Grow(dt, out float efficiency)) return;
             bool clean = Kind == Species.WaterLily;
             Show(grass ? "Oxygenating" : Kind == Species.GermMoss ? "Disinfecting" : clean ? "Purifying" : "Desalting", "active");
             // 百分比按每秒一次计算，不能在 200 ms 的每帧都扣除完整比例。
@@ -105,19 +106,19 @@ namespace OniFlora
             waterTime -= 1;
             if (Kind == Species.GermMoss)
             {
-                if (basin == null) Disinfect(cell, settings.GermRate);
+                if (basin == null) Disinfect(cell, settings.GermRate * efficiency);
                 else if (basin.DiseaseCount > 0 && Treatable(basin.DiseaseIdx))
                 {
-                    int count = Mathf.CeilToInt(basin.DiseaseCount * settings.GermRate * .01f);
+                    int count = Mathf.CeilToInt(basin.DiseaseCount * settings.GermRate * .01f * efficiency);
                     basin.ModifyDiseaseCount(-count, "OniFlora.GermMoss");
                     killed += count;
                 }
                 for (int d = 0; d < Habitat.Directions.Length; d++)
-                    Disinfect(Habitat.Neighbour(cell, d), settings.NearbyRate);
+                    Disinfect(Habitat.Neighbour(cell, d), settings.NearbyRate * efficiency);
                 return;
             }
-            int rate = grass ? settings.GrassRate : clean ? settings.CleanRate :
-                liquid.id == SimHashes.Brine ? settings.BrineRate : settings.SaltRate;
+            float rate = (grass ? settings.GrassRate : clean ? settings.CleanRate :
+                liquid.id == SimHashes.Brine ? settings.BrineRate : settings.SaltRate) * efficiency;
             // 同一株只从一个来源扣水。两条路径共用实际收量、病菌和副产物的结算。
             if (house != null)
             {

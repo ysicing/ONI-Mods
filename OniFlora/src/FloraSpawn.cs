@@ -128,6 +128,8 @@ namespace OniFlora
             Drop(Species.RoamingMoss, Pick(land, random));
             Drop(Species.OxygenGrass, Pick(fresh, random));
             Drop(Species.SaltAlgae, Pick(saline, random));
+            // 追加在原有抽选之后，旧地图种子的其他植物落点保持不变。
+            if (Roll(s.CloudChance, random)) Drop(Species.CloudBloom, Pick(land, random));
         }
 
         private static int Pick(List<int> cells, Random random)

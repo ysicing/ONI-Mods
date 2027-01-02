@@ -129,7 +129,7 @@ namespace OniFlora
         private bool CanGrow()
         {
             var s = Settings.Current;
-            return Habitat.Air(cell) && s.RoamingMossTemperature.Active(Habitat.Celsius(cell, body))
+            return growth.Mature && Habitat.Air(cell) && s.RoamingMossTemperature.Active(Habitat.Celsius(cell, body))
                 && Habitat.Mass(cell, SimHashes.Oxygen) <= s.MossRestAbove / 1000f
                 && Habitat.Pressure(cell) <= s.MossMaxPressure / 1000f;
         }
@@ -149,8 +149,9 @@ namespace OniFlora
                 Show("EnoughOxygen", art);
                 return;
             }
+            if (!Grow(dt, out float efficiency)) return;
             Show("Oxygenating", art);
-            Emit(cell, s.MossRate * .001f * dt);
+            Emit(cell, s.MossRate * .001f * dt * efficiency);
         }
 
         // 每颗星球只有最新一株计时。它即使休眠，也能让其他仍在工作的苔藓按同一间隔蔓延。

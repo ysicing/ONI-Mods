@@ -42,6 +42,11 @@ def compile_art(output, seed):
     if seed:
         states["object"] = [["seed"]]
     else:
+        from plants import juvenile
+
+        for i, stage in enumerate(("seedling", "leafing", "budding")):
+            sprites[stage] = (juvenile("DawnBloom", i), *bounds)
+            states[stage] = [[stage]]
         states["place"] = states["idle_full"] = [["day"]]
         sprites["night"] = ('<use xlink:href="#night"/>', *bounds)
         sprites["wilt"] = ('<use xlink:href="#wilt"/>', *bounds)

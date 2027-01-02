@@ -20,6 +20,39 @@ internal static class FloraTests
         var defaults = new Settings();
         Check(defaults.SpawnAtStart && defaults.LightThreshold == 1000 &&
             defaults.OxygenProduced == 60 && defaults.OxygenConsumed == 15, "starter and default rates");
+        Check(FloraGrowth.StageAt(.24999, defaults) == GrowthStage.Seedling &&
+            FloraGrowth.StageAt(.25, defaults) == GrowthStage.Leafing &&
+            FloraGrowth.StageAt(.59999, defaults) == GrowthStage.Leafing &&
+            FloraGrowth.StageAt(.6, defaults) == GrowthStage.Budding &&
+            FloraGrowth.StageAt(1, defaults) == GrowthStage.Mature, "four maturity thresholds");
+        var cloud = defaults.CloudCultivation;
+        Check(FloraGrowth.Advance(0, 1800, true, cloud, defaults) == 1 &&
+            FloraGrowth.Advance(0, 1800, false, cloud, defaults) == .25 &&
+            FloraGrowth.Advance(.75, 1801, false, cloud, defaults) == 1,
+            "three farm cycles, twelve wild cycles, maturation capped");
+        Check(FloraGrowth.Rate(GrowthStage.Seedling, true, cloud, defaults) == 0 &&
+            FloraGrowth.Rate(GrowthStage.Leafing, true, cloud, defaults) == .25f &&
+            FloraGrowth.Rate(GrowthStage.Budding, false, cloud, defaults) == .125f &&
+            FloraGrowth.Rate(GrowthStage.Mature, false, cloud, defaults) * defaults.CloudOxygen == 10 &&
+            FloraGrowth.Rate(GrowthStage.Mature, false, defaults.DawnCultivation, defaults) == 1,
+            "stage and wild rates compose without reducing starter output");
+        Check(!SeedPackages.Eligible(defaults, Species.CloudBloom, 5, 0) &&
+            SeedPackages.Eligible(defaults, Species.CloudBloom, 6, 9) &&
+            !SeedPackages.Eligible(defaults, Species.CloudBloom, 6, 10) &&
+            !SeedPackages.Eligible(defaults, Species.MoonTwin, 6, 0) &&
+            SeedPackages.Eligible(defaults, Species.SunTwin, 6, 0), "cycle, admission roll and one paired package");
+        var partial = JsonConvert.DeserializeObject<Settings>(
+            "{'LeafStart':90,'BudStart':80,'WildSpeed':0,'CloudWater':0,'CloudDirt':-1," +
+            "'CloudCultivation':{'Cycles':0,'Seeds':0,'PackageChance':100},'GermCultivation':null}");
+        partial.Validate();
+        Check(partial.BudStart > partial.LeafStart && partial.WildSpeed == 25 &&
+            partial.CloudWater == 0 && partial.CloudDirt == 4 && partial.CloudCultivation.Seeds == 1 &&
+            partial.CloudCultivation.WildPercent == 25 && partial.GermCultivation.Cycles == 1 &&
+            FloraGrowth.Advance(0, .2f, false, partial.CloudCultivation, partial) == 1 &&
+            SeedPackages.Eligible(partial, Species.CloudBloom, 6, 99),
+            "partial and invalid cultivation settings, instant growth, guaranteed pool entry");
+        partial.SeedPackages = false;
+        Check(!SeedPackages.Eligible(partial, Species.CloudBloom, 6, 0), "package opt-out overrides admission");
         var beds = new[] { Species.DawnBloom, Species.OxygenPod, Species.RescueBloom,
             Species.WaterLily, Species.OxygenGrass, Species.SaltAlgae, Species.GermMoss };
         Check(Enum.GetValues(typeof(Species)).Cast<Species>().Where(EcoGreenhouse.CanPlant).SequenceEqual(beds),
@@ -122,6 +155,16 @@ internal static class FloraTests
         var random = new Random(4);
         Check(!FloraSpawn.Roll(0, random) && FloraSpawn.Roll(100, random), "probability endpoints");
         var english = I18n.Read("en");
+        foreach (var type in new[] { typeof(Settings), typeof(Cultivation), typeof(TemperatureRange) })
+            foreach (var property in type.GetProperties())
+            {
+                var option = property.GetCustomAttributesData().FirstOrDefault(a => a.AttributeType.Name == "OptionAttribute");
+                if (option == null) continue;
+                foreach (var value in option.ConstructorArguments.Select(a => a.Value as string))
+                    if (value != null && value.StartsWith(Settings.Prefix) &&
+                        !english.Keys.Any(k => Settings.Prefix + k.ToUpperInvariant() == value))
+                        throw new Exception("Missing option translation " + value);
+            }
         foreach (var code in new[] { "en", "zh", "zh-Hant", "ko", "ru" })
         {
             I18n.Select(code);

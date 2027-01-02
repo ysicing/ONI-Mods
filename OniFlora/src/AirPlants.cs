@@ -191,7 +191,7 @@ namespace OniFlora
         private static float Breathable(int target) => Math.Max(Habitat.Mass(target, SimHashes.Oxygen),
             Habitat.Mass(target, SimHashes.ContaminatedOxygen));
 
-        private void Rescue(float dt)
+        private void Rescue(float dt, float efficiency)
         {
             var s = Settings.Current;
             float local = Breathable(cell);
@@ -234,7 +234,7 @@ namespace OniFlora
             Show("Rescuing", "active");
             // 用在途请求限制上界，避免最后几帧的异步回调使总量越界。
             float step = Math.Min(dt, s.RescueSeconds - rescueTime);
-            float amount = Math.Min(s.RescueRate * .001f * step, s.RescueMass - rescueRequested);
+            float amount = Math.Min(s.RescueRate * .001f * step * efficiency, s.RescueMass - rescueRequested);
             if (amount > 0) Emit(cell, amount);
             rescueRequested += amount;
             rescueTime += step;
@@ -260,8 +260,53 @@ namespace OniFlora
                 Show("HighPressure");
                 return;
             }
+            if (!Grow(dt, out float efficiency)) return;
             Show("Scrubbing", "active");
-            ConsumeCarbon(carbon, Settings.Current.LilyIntake * .001f * dt);
+            ConsumeCarbon(carbon, Settings.Current.LilyIntake * .001f * dt * efficiency);
+        }
+
+        private bool CrownOpen(int crown)
+        {
+            return Habitat.Air(Grid.CellAbove(cell)) && Habitat.Air(crown) &&
+                Grid.WorldIdx[crown] == Grid.WorldIdx[cell] && Grid.Mass[crown] <= Settings.Current.CloudMaxPressure / 1000f;
+        }
+
+        private void CloudStep(float dt)
+        {
+            var s = Settings.Current;
+            float carbon = Habitat.Mass(cell, SimHashes.CarbonDioxide);
+            if (carbon <= 0 || carbon < s.CloudMinCarbon / 1000f)
+            {
+                Show("LowCarbon");
+                return;
+            }
+            int crown = Grid.OffsetCell(cell, 0, 2);
+            if (!CrownOpen(crown))
+            {
+                Show(Habitat.Air(crown) && Habitat.Air(Grid.CellAbove(cell)) ? "HighPressure" : "Submerged");
+                return;
+            }
+            // 原版缺料信号比库存慢约一秒。先读库存，避免空箱播种和断供时白得进度或氧气。
+            // 灌溉、施肥仍由原版监测器扣取，不能按气体交换量扣第二遍。
+            if (growth.Domestic)
+            {
+                if (farmStorage == null)
+                    farmStorage = GetComponent<ReceptacleMonitor>().GetReceptacle()?.GetComponent<Storage>();
+                if (farmStorage == null || (s.CloudWater > 0 && farmStorage.GetMassAvailable(SimHashes.Water) <= 0)
+                    || (s.CloudDirt > 0 && farmStorage.GetMassAvailable(SimHashes.Dirt) <= 0))
+                {
+                    Show("NeedsSupplies");
+                    return;
+                }
+            }
+            if (wilt.IsWilting())
+            {
+                Show("Wilted");
+                return;
+            }
+            if (!Grow(dt, out float efficiency)) return;
+            Show("Scrubbing", "active");
+            ConsumeCarbon(cell, s.CloudCarbon * .001f * dt * efficiency);
         }
 
         private void ConsumeCarbon(int source, float kg)
@@ -275,8 +320,15 @@ namespace OniFlora
             var plant = (ColonyPlant)data;
             if (plant == null || plant.removed || sample.mass <= 0) return;
             if (plant.cycle == GameClock.Instance.GetCycle()) plant.taken += sample.mass;
-            if (plant.Kind != Species.CarbonLily) return;
             var s = Settings.Current;
+            if (plant.Kind == Species.CloudBloom)
+            {
+                int crown = Grid.OffsetCell(plant.cell, 0, 2);
+                if (plant.CrownOpen(crown))
+                    plant.Emit(crown, sample.mass * s.CloudOxygen / s.CloudCarbon);
+                return;
+            }
+            if (plant.Kind != Species.CarbonLily) return;
             int outlet = Habitat.Richest(plant.cell, SimHashes.Oxygen);
             if (!LilyBlocked(plant.cell, outlet))
                 plant.Emit(outlet, sample.mass * s.LilyOxygen / s.LilyIntake);
@@ -289,14 +341,14 @@ namespace OniFlora
             var s = Settings.Current;
             bool supplied = false;
             int links = 0;
-            for (int d = 0; d < Habitat.Directions.Length; d++)
+            // Directions 的前两项是右、左，位序与 link 动画一致。幼株不能给成株提供伴生加成。
+            for (int d = 0; growth.Mature && d < 2; d++)
             {
-                if (Habitat.Directions[d].y != 0) continue;
                 int other = Habitat.Neighbour(cell, d);
                 if (!Grid.IsValidCell(other)) continue;
                 var obj = Grid.Objects[other, (int)ObjectLayer.Building];
                 var twin = obj == null ? null : obj.GetComponent<ColonyPlant>();
-                if (twin == null || twin.removed || twin.Kind != partner || !Habitat.Air(other)
+                if (twin == null || twin.removed || twin.Kind != partner || twin.growth == null || !twin.growth.Mature || !Habitat.Air(other)
                     || !s.Climate(partner).Active(Habitat.Celsius(other, twin.body))) continue;
                 links |= 1 << d;
                 if (sun && Habitat.Mass(Habitat.Richest(other, SimHashes.CarbonDioxide), SimHashes.CarbonDioxide) > 0)
@@ -304,8 +356,7 @@ namespace OniFlora
             }
             paired = links != 0;
             string pose = "link" + links;
-            float scale = paired ? 1 : s.UnpairedPercent / 100f;
-            if (sun && paired && !supplied) scale = s.LowCarbonPercent / 100f;
+            float scale = PairEfficiency(sun && paired && !supplied);
             if (sun)
             {
                 if (!Habitat.Day(cell)) Show("Resting", pose);
@@ -327,6 +378,13 @@ namespace OniFlora
                     ConsumeCarbon(carbon, s.MoonRate * .001f * scale * dt);
                 }
             }
+        }
+
+        private float PairEfficiency(bool lowCarbon)
+        {
+            var s = Settings.Current;
+            if (!paired) return s.UnpairedPercent / 100f;
+            return lowCarbon ? s.LowCarbonPercent / 100f : 1;
         }
     }
 }

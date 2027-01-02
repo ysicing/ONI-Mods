@@ -63,6 +63,9 @@ namespace OniFlora
             var s = Settings.Current;
             var t = s.Climate(kind);
             const Descriptor.DescriptorType need = Descriptor.DescriptorType.Requirement;
+            var culture = s.Culture(kind);
+            descriptors.Add(new Descriptor(T("GrowTime", culture.Cycles, Math.Round(culture.Cycles * 100d / s.WildSpeed, 2)),
+                T("WildInfo", s.WildSpeed, culture.WildPercent), need));
             descriptors.Add(new Descriptor(T("Comfort", t.Minimum, t.Maximum), T("Survival", t.Freeze, t.Overheat), need));
             if (UsesDaylight(kind) && !s.UseClock)
                 descriptors.Add(new Descriptor(T("Daylight", s.LightThreshold), DawnBloomConfig.Description(kind), need));
@@ -80,6 +83,10 @@ namespace OniFlora
                 case Species.OxygenPod: limit = s.PodMaxPressure; break;
                 case Species.RescueBloom: limit = s.RescueMaxPressure; break;
                 case Species.CarbonLily: limit = s.LilyMaxPressure; break;
+                case Species.CloudBloom:
+                    descriptors.Add(new Descriptor(T("CloudNeed", s.CloudMinCarbon), DawnBloomConfig.Care(kind), need));
+                    limit = s.CloudMaxPressure;
+                    break;
                 case Species.SunTwin: limit = s.SunMaxPressure; break;
                 case Species.RoamingMoss: limit = s.MossMaxPressure; break;
                 case Species.OxygenGrass: limit = s.GrassMaxPressure; break;
