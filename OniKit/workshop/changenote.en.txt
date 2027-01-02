@@ -1,8 +1,8 @@
-OniKit 0.5.1 · First Workshop release
+OniKit 0.6.0 · Eight new resource buildings
 
-• Collect elements and finish tasks under Utilities. Find 12 engineering capsules under Ventilation.
-• Set destinations for gases, liquids and solids, design 3×3 liquid locks and store liquids in layered orbs. Any liquid that cannot fit stays in the orb.
-• Build 20 resource buildings and 11 lighting and art pieces. Set restocking targets by mass or item count.
-• PLib is included. Toggle the five modules and individual capsule types in Mod Options from the main menu.
+• Power · The Hydrocell Station stores up to 200 kJ with a full water tank. Separate outputs control generation and refilling.
+• Ventilation · The Ultra Pressure Vent has Normal, Boost and Auto modes. The Gas Intake has two speeds. The Xiaomi Air Purifier has three speeds for removing germs and cleaning polluted oxygen.
+• Utilities · Wall and floor AC units pair automatically with an outdoor unit for heating, cooling or automatic temperature control. Only the indoor unit needs power. No gas pipes are required.
+• Plumbing · The Mijia Dual-Core Water Purifier has one inlet and separate outlets for sterile water and drainage. Salt Water yields Brine based on salinity. Brine and Polluted Brine drain unchanged.
 
 Requires Spaced Out! If you are switching from a local copy, back up your settings and saves and enable only one copy.

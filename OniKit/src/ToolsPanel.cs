@@ -49,7 +49,7 @@ namespace OniKit
                 if (Press(Box(i, 4, y + 40, 47), T(tools[i].ToString()))) Choose(tools[i]);
         }
 
-        private void Browse()
+        private void Browse(int height)
         {
             int i = 0;
             if (page == Page.Capsules)
@@ -100,7 +100,7 @@ namespace OniKit
                 }
                 i++;
             }
-            GUI.Label(new Rect(20, 368, Width - 40, 32), T(page == Page.Art ? "ArtHint" : "ResourceHint"), caption);
+            GUI.Label(new Rect(20, height - 92, Width - 40, 32), T(page == Page.Art ? "ArtHint" : "ResourceHint"), caption);
         }
 
         private void OpenOrbs()

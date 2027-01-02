@@ -31,10 +31,13 @@ namespace OniKit
                     var tokens = new Regex(@"\{[0-9]+\}");
                     Check(tokens.Matches(value).Cast<Match>().Select(m => m.Value).OrderBy(x => x)
                         .SequenceEqual(tokens.Matches(entry.Value).Cast<Match>().Select(m => m.Value).OrderBy(x => x)), entry.Key);
-                    string.Format(value, 42);
+                    if (entry.Key == "AirState") string.Format(value, 1, table["AirCooling"]);
+                    else string.Format(value, 42);
                 }
-                foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module), typeof(UnlockMode) })
+                foreach (var type in new[] { typeof(Tool), typeof(Kind), typeof(Module), typeof(UnlockMode),
+                    typeof(AirMode), typeof(PortMode), typeof(FanSpeed) })
                     foreach (var key in Enum.GetNames(type)) Check(table.ContainsKey(key), lang + " " + key);
+                foreach (var design in Design.All) Check(table.ContainsKey(design.Hint), lang + " " + design.Hint);
                 foreach (var tool in CapsuleArt.Tools)
                     Check(table.ContainsKey(new Selection { Tool = tool, Capsule = true }.Title), lang + " pod " + tool);
             }
@@ -91,6 +94,22 @@ namespace OniKit
                 Check(!frames["off"].SequenceEqual(frames["on"]), "inactive appearance " + d.Id);
                 Check(frames["working"].Distinct().Count() >= 5, "work frames " + d.Id);
             }
+            if (d.Kind == Kind.HydroBattery)
+            {
+                Check(frames["meter"].Distinct().Count() == 11 && frames["water"].Distinct().Count() == 11 &&
+                    !frames["meter"].Intersect(frames["water"]).Any(), "independent charge and water meters");
+                Check(frames["logicmeter"].Distinct().Count() == 2, "generator signal light");
+            }
+            if (d.GasPort)
+                Check(frames["working_loop"].SequenceEqual(frames["working"]) && frames.ContainsKey("closed"),
+                    "native gas controller animations " + d.Id);
+            if (d.Kind == Kind.AirPurifier)
+                Check(frames["medium"].Distinct().Count() >= 5 && frames["high"].Distinct().Count() >= 5 &&
+                    !frames["working"].SequenceEqual(frames["medium"]) && !frames["medium"].SequenceEqual(frames["high"]),
+                    "distinct fan speed animations");
+            if (d.SplitUnit)
+                Check(frames["heating"].Distinct().Count() >= 5 && !frames["heating"].SequenceEqual(frames["working"]),
+                    "distinct heating and cooling animations " + d.Id);
             if (d.Kind == Kind.Wall)
             {
                 Check(frames["mosaic"].Distinct().Count() == 9, "individual wall cells");
@@ -195,11 +214,111 @@ namespace OniKit
             Console.WriteLine("Bottle defaults, disposal scope, capsule placement and black hole modes passed");
         }
 
+        private static void GasModes()
+        {
+            Check(GasPort.Next(PortMode.PortNormal, false) == PortMode.PortBoost &&
+                GasPort.Next(PortMode.PortBoost, false) == PortMode.PortAuto &&
+                GasPort.Next(PortMode.PortAuto, false) == PortMode.PortNormal, "vent cycle");
+            Check(GasPort.Next(PortMode.PortNormal, true) == PortMode.PortBoost &&
+                GasPort.Next(PortMode.PortBoost, true) == PortMode.PortNormal, "no auto on intake");
+            Check(!GasPort.Boost(PortMode.PortAuto, 19.999f, true) &&
+                GasPort.Boost(PortMode.PortAuto, 20f, true) &&
+                !GasPort.Boost(PortMode.PortAuto, 100f, false), "automatic boost needs 20 kg and power");
+            Check(!GasPort.Boost(PortMode.PortNormal, 100f, true) &&
+                GasPort.Boost(PortMode.PortBoost, 0f, true), "manual settings ignore pressure");
+            Console.WriteLine("Gas port mode cycles and automatic pressure and power limits passed");
+        }
+
+        private static void Purifier()
+        {
+            var design = Design.For(Kind.AirPurifier);
+            Check((int)Kind.FloorUnit == 36 && design.Id == "OniKitAirPurifier" && design.Category == "HVAC" &&
+                design.Width == 1 && design.Height == 2 && design.Placement == BuildLocationRule.OnFloor &&
+                !design.HasControls && !design.GasPort && !design.SplitUnit, "standalone purifier, preserve save ids");
+            Check(AirPurifier.Next(FanSpeed.FanLow) == FanSpeed.FanMedium &&
+                AirPurifier.Next(FanSpeed.FanMedium) == FanSpeed.FanHigh &&
+                AirPurifier.Next(FanSpeed.FanHigh) == FanSpeed.FanLow, "fan speed cycle");
+            Check(AirPurifier.GermsToRemove(FanSpeed.FanLow, 100) == 25 &&
+                AirPurifier.GermsToRemove(FanSpeed.FanMedium, 100) == 50 &&
+                AirPurifier.GermsToRemove(FanSpeed.FanHigh, int.MaxValue) == int.MaxValue &&
+                AirPurifier.GermsToRemove(FanSpeed.FanLow, 1) == 1 &&
+                AirPurifier.GermsToRemove(FanSpeed.FanHigh, 0) == 0, "airborne germ reduction");
+            Console.WriteLine("Air purifier registration, three fan speeds and germ removal limits passed");
+        }
+
+        private static void WaterPurifier()
+        {
+            var design = Design.For(Kind.WaterPurifier);
+            Check((int)Kind.AirPurifier == 37 && design.Id == "OniKitWaterPurifier" && design.Category == "Plumbing" &&
+                design.Width == 2 && design.Height == 2 && design.Placement == BuildLocationRule.OnFloor &&
+                !design.HasControls && !design.Source && !design.Sink, "inline purifier and previous save ids");
+            Check(ResearchGate.Requirement(design, 1) == "LiquidPiping" &&
+                ResearchGate.Requirement(design, 2) == "AdvancedFiltration", "water purifier research");
+            var polluted = new Element { id = SimHashes.DirtyWater };
+            var salty = new Element { id = SimHashes.SaltWater, highTempTransitionOreID = SimHashes.Salt,
+                highTempTransitionOreMassConversion = 0.07f };
+            var brine = new Element { id = SimHashes.Brine, highTempTransitionOreID = SimHashes.Salt,
+                highTempTransitionOreMassConversion = 0.30f };
+
+            foreach (var id in new[] { SimHashes.CrudeOil, SimHashes.SugarWater, SimHashes.Steam })
+                Check(DualWaterPurifier.WasteFraction(new Element { id = id }, brine, polluted, out _) == 0,
+                    $"reject {id}");
+            foreach (var id in new[] { SimHashes.Water, SimHashes.DirtyWater })
+            {
+                double ratio = DualWaterPurifier.WasteFraction(new Element { id = id }, brine, polluted, out var tail);
+                Check(tail == polluted && ratio == 0.2, $"non-saline water keeps 80/20 split for {id}");
+                CheckSplit(ratio, 10, 1, 10, 10, 8, 2);
+                CheckSplit(ratio, 8, 1, 0.3f, 10, 0.3f, 0.075f);
+                Check(DualWaterPurifier.Split(0.1f, 1, 10, 10, ratio, out _, out _) == 0.1f,
+                    "small packet cleared in one update");
+            }
+            foreach (var id in new[] { SimHashes.Brine, SimHashes.MurkyBrine })
+            {
+                var raw = new Element { id = id };
+                double ratio = DualWaterPurifier.WasteFraction(raw, brine, polluted, out var tail);
+                Check(tail == raw && ratio == 1, $"bypass preserves {id}");
+                CheckSplit(ratio, 10, 1, 0, 10, 0, 10);
+                CheckSplit(ratio, 10, 1, 10, 0.05f, 0, 0.05f);
+                CheckSplit(ratio, 10, 1, 10, 0, 0, 0);
+            }
+
+            double fraction = DualWaterPurifier.WasteFraction(salty, brine, polluted, out var concentrate);
+            Check(concentrate == brine && Math.Abs(fraction - 7d / 30d) < 0.000001,
+                "salt water outputs brine at configured salinity");
+            CheckSplit(fraction, 10, 1, 10, 10, 23f / 3, 7f / 3);
+            CheckSplit(fraction, 10, 0.2f, 10, 10, 23f / 15, 7f / 15);
+            CheckSplit(fraction, 8, 1, 0.3f, 10, 0.3f, 0.3f * 7 / 23);
+            CheckSplit(fraction, 8, 1, 0.3f, 0.05f, 0.05f * 23 / 7, 0.05f);
+            CheckSplit(fraction, 10, 1, 0, 10, 0, 0);
+            CheckSplit(fraction, 10, 1, 10, 0, 0, 0);
+            salty.highTempTransitionOreMassConversion = 0.06f;
+            Check(Math.Abs(DualWaterPurifier.WasteFraction(salty, brine, polluted, out _) - 0.2) < 0.000001,
+                "modified salinity changes the brine yield");
+            brine.highTempTransitionOreMassConversion = 0f;
+            Check(DualWaterPurifier.WasteFraction(salty, brine, polluted, out _) == 0,
+                "invalid brine definition stops conversion");
+            Console.WriteLine("Water purifier salinity, brine bypass, 80/20 fresh water and pipe limits passed");
+        }
+
+        private static void CheckSplit(double fraction, float input, float dt, float pureRoom, float wasteRoom,
+            float expectedPure, float expectedWaste)
+        {
+            float processed = DualWaterPurifier.Split(input, dt, pureRoom, wasteRoom, fraction,
+                out float pure, out float waste);
+            Check(Math.Abs(pure - expectedPure) < 0.00001f && Math.Abs(waste - expectedWaste) < 0.00001f &&
+                pure <= pureRoom && waste <= wasteRoom && processed <= input &&
+                Math.Abs(processed - pure - waste) < 0.00001f,
+                $"water split for {input} kg, {dt} s, capacity {pureRoom}/{wasteRoom} kg");
+        }
+
         private static void Main(string[] args)
         {
             Languages();
             Options(args[0]);
             Disposal();
+            GasModes();
+            Purifier();
+            WaterPurifier();
             Check(Selection.SafeSize(64, 32) && !Selection.SafeSize(65, 32) &&
                 !Selection.SafeSize(int.MaxValue, int.MaxValue) && !Selection.SafeSize(0, 1), "area limits");
             var area = new Selection { Tool = Tool.Vacuum };
@@ -216,7 +335,7 @@ namespace OniKit
                 Check(area.NeedsCreative == (tool == Tool.Habitat || tool == Tool.WaterLock || tool == Tool.Fill), tool.ToString());
                 Check(area.NeedsPoint == (tool == Tool.Sweep || tool == Tool.Move || tool == Tool.Release), tool.ToString());
             }
-            Check(Design.All.Length == 31 && Design.All.Select(d => d.Id).Distinct().Count() == 31, "distinct ids");
+            Check(Design.All.Length == 39 && Design.All.Select(d => d.Id).Distinct().Count() == 39, "distinct ids");
             Check(Design.All.Select(d => d.Icon).Distinct().Count() == Design.All.Length, "unique building icons");
             foreach (var d in Design.All)
             {
@@ -230,7 +349,33 @@ namespace OniKit
                 Check(d.Icon == d.Animation, "preview does not match " + d.Id);
             }
             Check(Design.For(Kind.Seeds).Id == "OniKitSeeds" && (int)Kind.Mood == 23, "old save ids");
-            Check(Design.All.Count(d => d.Group == Module.Resources) == 20, "resource count");
+            Check(Design.All.Count(d => d.Group == Module.Resources) == 28, "resource count");
+            var wall = Design.For(Kind.IndoorUnit);
+            var floor = Design.For(Kind.FloorUnit);
+            Check(wall.Id == "OniKitIndoorUnit" && wall.Indoor && wall.Placement == BuildLocationRule.Anywhere &&
+                wall.Width == 2 && wall.Height == 1, "existing hanging unit");
+            Check(floor.Indoor && floor.Placement == BuildLocationRule.OnFloor && floor.Width == 1 && floor.Height == 3 &&
+                !Design.For(Kind.OutdoorUnit).Indoor, "floor and outdoor unit roles");
+            Check(new[] { 0, 1, 2 }.All(level => ResearchGate.Requirement(wall, level) ==
+                ResearchGate.Requirement(floor, level)), "indoor units unlock together");
+            Check((int)Kind.HydroBattery == 31 && Design.For(Kind.GasIntake).Category == "HVAC" &&
+                ResearchGate.Requirement(Design.For(Kind.PressureVent), 1) == "ImprovedGasPiping", "vent catalog");
+            Check(HeatExchange.Transfer(AirMode.AirAuto, -48, 4, 50, 1) == -12 &&
+                HeatExchange.Transfer(AirMode.AirAuto, 48, 4, 5, 1) == 5 &&
+                HeatExchange.Transfer(AirMode.AirHeat, 4, 2, 50, 1) == 4, "bounded heat transfer");
+            Check(HeatExchange.Transfer(AirMode.AirAuto, 1, 2, 50, 1) == 0 &&
+                HeatExchange.Transfer(AirMode.AirHeat, -10, 2, 50, 1) == 0 &&
+                HeatExchange.Transfer(AirMode.AirCool, 10, 2, 50, 1) == 0 &&
+                HeatExchange.Transfer(AirMode.AirCool, -10, 2, 0, 1) == 0, "thermostat, direction and vacuum");
+            Check((int)Kind.Heater == 30 && Design.For(Kind.HydroBattery).Relative == "BatterySmart", "power catalog");
+            Check(HydroTank.Capacity(0) == 0 && HydroTank.Capacity(50) == 100000 &&
+                HydroTank.Capacity(101) == 200000, "water-limited energy");
+            Check(HydroTank.EffectiveCapacity(0, 0) > 0 && HydroTank.EffectiveCapacity(0, 600) == 600 &&
+                HydroTank.EffectiveCapacity(20, 60000) == 60000 && HydroTank.EffectiveCapacity(50, 60000) == 100000,
+                "removing water preserves charge without allowing overfill");
+            Check(HydroTank.RequestWater(34, false) && !HydroTank.RequestWater(35, false) &&
+                HydroTank.RequestWater(70, true) && !HydroTank.RequestWater(70, false) &&
+                !HydroTank.RequestWater(95, true), "refill hysteresis");
             Check(Design.All.Count(d => d.Group == Module.Art) == 11, "art count");
             foreach (var d in Design.All)
             {
@@ -253,13 +398,13 @@ namespace OniKit
             Check(StockCatalog.StableTemperature(232.15f, 0, 273.15f) == 232.15f, "ice");
             Check(StockCatalog.StableTemperature(300, 0, 1800) == 300, "steel");
             Check(StockCatalog.StableTemperature(295, 0, 2) == 1, "phase protection");
-            Console.WriteLine("31 distinct building icons, packaged KAnim files and custom feeder animations passed");
+            Console.WriteLine("39 distinct building icons, packaged KAnim files, wall and floor AC units, vents, heat exchange, battery meters and feeders passed");
             Check(KitDevice.Deficit(100, 40, 100) == 60, "refill");
             Check(KitDevice.Deficit(100, 120, 60) == 0, "keep excess stock");
             Check(KitDevice.Deficit(100, 80, 5) == 5, "capacity");
             Check(Artwork.Lux(1500, false, 0) == 1500 && Artwork.Lux(1500, true, 0) == 0 &&
                 Artwork.Lux(1500, true, 10) == 150, "night");
-            Console.WriteLine("Area, filters, lock protection, creative mode, 31 buildings, stock limits and night lighting passed");
+            Console.WriteLine("Area, filters, lock protection, creative mode, 39 buildings, stock limits and night lighting passed");
         }
     }
 }

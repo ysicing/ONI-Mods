@@ -15,12 +15,20 @@ namespace OniKit
             bool late = level == 2;
             switch (design.Kind)
             {
+                case Kind.PressureVent:
+                case Kind.AirPurifier:
+                case Kind.GasIntake: return late ? "DirectedAirStreams" : "ImprovedGasPiping";
+                case Kind.IndoorUnit:
+                case Kind.FloorUnit:
+                case Kind.OutdoorUnit: return late ? "HVAC" : "TemperatureModulation";
+                case Kind.HydroBattery: return late ? "RenewableEnergy" : "Acoustics";
                 case Kind.Heater:
                 case Kind.Power: return late ? "ImprovedCombustion" : "PowerRegulation";
                 case Kind.GasSink:
                 case Kind.GasSource:
                 case Kind.CanisterBin: return late ? "DirectedAirStreams" : "GasPiping";
                 case Kind.LiquidSink:
+                case Kind.WaterPurifier:
                 case Kind.LiquidSource:
                 case Kind.BottleBin: return late ? "AdvancedFiltration" : "LiquidPiping";
                 case Kind.Medicine: return late ? "MedicineIII" : "MedicineI";

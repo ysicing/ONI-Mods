@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="steel">
+      <stop stop-color="#565166"/><stop offset=".14" stop-color="#aba4a5"/>
+      <stop offset=".35" stop-color="#e1dcca"/><stop offset=".66" stop-color="#928893"/>
+      <stop offset=".89" stop-color="#524859"/><stop offset="1" stop-color="#93818a"/>
+    </linearGradient>
+    <linearGradient id="ceramic" x2="0" y2="1">
+      <stop stop-color="#fff5ce"/><stop offset=".52" stop-color="#d3ccc0"/>
+      <stop offset=".53" stop-color="#99898b"/><stop offset="1" stop-color="#726477"/>
+    </linearGradient>
+    <linearGradient id="copper">
+      <stop stop-color="#a14d40"/><stop offset=".21" stop-color="#ffc589"/>
+      <stop offset=".42" stop-color="#dc884f"/><stop offset=".82" stop-color="#9f4642"/>
+      <stop offset="1" stop-color="#e39a5f"/>
+    </linearGradient>
+    <linearGradient id="glass">
+      <stop stop-color="#202331"/><stop offset=".22" stop-color="#4d6673"/>
+      <stop offset=".45" stop-color="#304859"/><stop offset=".87" stop-color="#222637"/>
+      <stop offset="1" stop-color="#394252"/>
+    </linearGradient>
+    <linearGradient id="amber">
+      <stop stop-color="#f57934"/><stop offset=".24" stop-color="#fff291"/>
+      <stop offset=".66" stop-color="#ffd14e"/><stop offset=".9" stop-color="#ec8633"/><stop offset="1" stop-color="#ffbb42"/>
+    </linearGradient>
+    <linearGradient id="aqua">
+      <stop stop-color="#1684af"/><stop offset=".24" stop-color="#99ffef"/>
+      <stop offset=".62" stop-color="#3ddaec"/><stop offset=".88" stop-color="#237aad"/><stop offset="1" stop-color="#4bc3d6"/>
+    </linearGradient>
+    <g id="bolt" stroke="#292132" stroke-width="2">
+      <circle r="4.2" fill="#9996a3"/><path d="M-2 1.8 2-1.8"/>
+    </g>
+    <g id="chamber" stroke="#231e2b" stroke-width="3.7" stroke-linejoin="round">
+      <path fill="url(#steel)" d="M-32 51Q-29 33-12 32H12Q29 33 32 51V210H-32Z"/>
+      <path fill="url(#copper)" d="M-16 42V26Q-16 22-10 22H10Q16 22 16 26V42Z"/>
+      <rect x="-21" y="32" width="42" height="8" rx="3" fill="url(#ceramic)" stroke-width="2.6"/>
+      <rect x="-42" y="51" width="84" height="158" rx="29" fill="url(#steel)"/>
+      <rect x="-32" y="57" width="64" height="148" rx="20" fill="url(#glass)"/>
+      <path d="M-28 177V78Q-28 66-17 65H13" stroke="#7c9094" stroke-width="3" fill="none"/>
+      <path d="M-37 86V162M36 115V176" stroke="#d4d6ce" stroke-width="2.4"/>
+      <path d="M-41 63V54Q-42 45-30 44Q0 40 30 44Q42 45 41 54V63Q0 56-41 63Z" fill="url(#copper)"/>
+      <path d="M-41 191Q0 197 41 191L43 207Q40 217 31 217H-30Q-42 216-43 207Z" fill="url(#copper)"/>
+      <path d="M-36 50Q-6 45 25 49M-37 197Q-5 203 27 198" stroke="#ffd5a0" stroke-width="2.5" fill="none"/>
+      <use xlink:href="#bolt" x="-31" y="54"/><use xlink:href="#bolt" x="31" y="54"/>
+      <use xlink:href="#bolt" x="-31" y="205"/><use xlink:href="#bolt" x="31" y="205"/>
+      <rect x="-21" y="180" width="42" height="36" rx="9" fill="#353247"/>
+      <path d="M-15 183H14" stroke="#817589" stroke-width="2.5"/>
+      <path d="M-41 84h7m-7 23h7m-7 23h7m-7 23h7m-7 23h7" stroke-width="2"/>
+    </g>
+    <g id="station" stroke="#231e2b" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+      <path d="M62 41V25Q62 13 75 13H181Q194 13 194 25V41" fill="none" stroke-width="20"/>
+      <path d="M62 41V25Q62 13 75 13H181Q194 13 194 25V41" fill="none" stroke="#a2928a" stroke-width="12"/>
+      <path d="M60 24Q60 10 74 10H178" fill="none" stroke="#fff2c6" stroke-width="3"/>
+      <path d="M128 26V219" stroke-width="32"/><path d="M128 26V219" stroke-width="23" stroke="url(#ceramic)"/>
+      <path d="M24 114C-3 118 4 177 21 187M232 114C259 118 252 177 235 187" fill="none" stroke-width="14"/>
+      <path d="M24 114C-3 118 4 177 21 187M232 114C259 118 252 177 235 187" fill="none" stroke="#ce7452" stroke-width="7"/>
+      <path d="M32 95H222V224H32Z" fill="#655869"/>
+      <use xlink:href="#chamber" x="62"/><use xlink:href="#chamber" x="194"/>
+      <path d="M63 184 51 200H59L55 212 73 194H65L71 184Z" fill="#ffd75c" stroke-width="2"/>
+      <path d="M194 184Q182 198 184 203A10 10 0 0 0 204 202Q204 197 194 184Z" fill="#56def2" stroke-width="2"/>
+      <path d="M188 201Q188 205 192 206" stroke="#d1ffff" stroke-width="2.5" fill="none"/>
+      <rect x="110" y="5" width="36" height="27" rx="7" fill="#58475a"/>
+      <path d="M117 14H139M117 22H139M117 71H139M117 79H139M117 87H139" stroke="#d2aa88"/>
+      <circle cx="128" cy="122" r="26" fill="url(#ceramic)"/>
+      <circle cx="128" cy="122" r="20" fill="#343143"/>
+      <circle cx="128" cy="122" r="13" fill="#855156" stroke-width="2"/>
+      <path d="M128 149V185" stroke-width="12"/><path d="M128 149V185" stroke="#9c7d7a" stroke-width="6"/>
+      <path d="M18 229H238L245 252H11Z" fill="#53495f"/>
+      <rect x="15" y="218" width="226" height="23" rx="5" fill="url(#ceramic)"/>
+      <use xlink:href="#bolt" x="27" y="230"/><use xlink:href="#bolt" x="229" y="230"/>
+      <path d="M43 229H84M172 229H213" stroke-width="10"/>
+      <path d="M43 228H84M172 228H213" stroke="#857482" stroke-width="3"/>
+      <rect x="102" y="204" width="52" height="40" rx="9" fill="url(#steel)"/>
+      <rect x="110" y="211" width="36" height="25" rx="5" fill="#2e2b39" stroke-width="2"/>
+      <path d="M115 227 121 221 126 225 132 217 140 225" stroke="#91e7b7" stroke-width="3" fill="none"/>
+    </g>
+    <g id="spark"><circle cx="128" cy="122" r="13" fill="#94f593"/><path d="M121 121Q122 115 129 115" stroke="#efffcd" stroke-width="3.5" fill="none"/></g>
+    <g id="cell">
+      <rect width="52" height="9.5" rx="3.5"/>
+      <path d="M4 2H29" stroke="#fff" stroke-opacity=".52" stroke-width="1.8"/>
+    </g>
+    <g id="pair"><use xlink:href="#cell"/><use xlink:href="#cell" y="11"/></g>
+    <g id="bank"><use xlink:href="#pair"/><use xlink:href="#pair" y="22"/><use xlink:href="#pair" y="44"/></g>
+  </defs>
+  <use xlink:href="#station"/>
+  <use xlink:href="#spark"/>
+  <g fill="url(#amber)"><use xlink:href="#bank" x="36" y="110"/><use xlink:href="#pair" x="36" y="88"/></g>
+  <g fill="url(#aqua)"><use xlink:href="#bank" x="168" y="110"/><use xlink:href="#pair" x="168" y="88"/><use xlink:href="#pair" x="168" y="66"/></g>
+</svg>

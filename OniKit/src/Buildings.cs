@@ -12,7 +12,8 @@ namespace OniKit
         Power, GasSource, LiquidSource, Stock, Fridge, Feeder, Fish, Seeds, Rail, Radbolt,
         GasSink, LiquidSink, RailSink, Bin,
         Ceiling, Sconce, Lamp, Night, Grow, GlowTile, Frame, Statue, Wall, Mood,
-        Medicine, Wardrobe, BottleBin, CanisterBin, Display, Lumber, Heater
+        Medicine, Wardrobe, BottleBin, CanisterBin, Display, Lumber, Heater, HydroBattery,
+        PressureVent, GasIntake, IndoorUnit, OutdoorUnit, FloorUnit, AirPurifier, WaterPurifier
     }
 
     internal sealed class Design
@@ -26,9 +27,15 @@ namespace OniKit
         internal bool Light => Group == Module.Art && Kind != Kind.Frame && Kind != Kind.Wall && Kind != Kind.Display;
         internal bool Source => Kind == Kind.GasSource || Kind == Kind.LiquidSource;
         internal bool StartsRunning => !Hazard;
-        internal bool HasControls => !Inventory && Kind != Kind.Heater && Kind != Kind.Display;
+        internal bool GasPort => Kind == Kind.PressureVent || Kind == Kind.GasIntake;
+        internal bool Indoor => Kind == Kind.IndoorUnit || Kind == Kind.FloorUnit;
+        internal bool SplitUnit => Indoor || Kind == Kind.OutdoorUnit;
+        private bool Dedicated => GasPort || SplitUnit || Kind == Kind.AirPurifier ||
+            Kind == Kind.WaterPurifier || Kind == Kind.HydroBattery;
+        internal bool HasControls => !Inventory && !Dedicated && Kind != Kind.Heater && Kind != Kind.Display;
         internal bool SelectStock => Inventory && Kind != Kind.Lumber;
         internal string Hint => Kind == Kind.Power ? "PowerHint" : Source ? "SourceHint" :
+            Dedicated ? Kind + "Hint" :
             Kind == Kind.Lumber ? "LumberHint" : Kind == Kind.Heater ? "HeaterHint" :
             Inventory ? "InventoryHint" : Kind == Kind.Radbolt ? "BoltHint" :
             Bottles ? "BottleHint" : Kind == Kind.Display ? "DisplayHint" : Sink ? "WarnSink" :
@@ -86,7 +93,15 @@ namespace OniKit
             new Design(Kind.CanisterBin, "HVAC", "GasBottler", 2),
             new Design(Kind.Display, "Furniture", "ItemPedestal", 1, BuildLocationRule.OnWall),
             new Design(Kind.Lumber, "Base", "StorageLocker", 2, BuildLocationRule.OnFloor, 3),
-            new Design(Kind.Heater, "Utilities", "SpaceHeater", 2)
+            new Design(Kind.Heater, "Utilities", "SpaceHeater", 2),
+            new Design(Kind.HydroBattery, "Power", "BatterySmart", 4, width: 4),
+            new Design(Kind.PressureVent, "HVAC", "GasVentHighPressure", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.GasIntake, "HVAC", "GasPump", 1, BuildLocationRule.Anywhere),
+            new Design(Kind.IndoorUnit, "Utilities", "SpaceHeater", 1, BuildLocationRule.Anywhere, 2),
+            new Design(Kind.OutdoorUnit, "Utilities", "SpaceHeater", 2, BuildLocationRule.OnFloor, 2),
+            new Design(Kind.FloorUnit, "Utilities", "SpaceHeater", 3),
+            new Design(Kind.AirPurifier, "HVAC", "GasPump", 2),
+            new Design(Kind.WaterPurifier, "Plumbing", "LiquidFilter", 2, width: 2)
         };
 
         internal static Design For(Kind kind) => All[(int)kind];
@@ -109,8 +124,8 @@ namespace OniKit
     {
         private static void Postfix(BuildingDef def, Image ___buildingIcon)
         {
-            if (___buildingIcon == null || def.BuildingComplete == null ||
-                def.BuildingComplete.GetComponent<KitDevice>() == null) return;
+            if (___buildingIcon == null || def.BuildingComplete == null) return;
+            if (!def.PrefabID.StartsWith("OniKit", StringComparison.Ordinal)) return;
             // 网格视图的第二行名称会占用图标下沿。固定锚点，切换分类时不会反复上移。
             var rect = ___buildingIcon.rectTransform;
             rect.pivot = new Vector2(rect.pivot.x, .27f);
@@ -152,10 +167,41 @@ namespace OniKit
             def.Floodable = false;
             def.Overheatable = false;
             def.AudioCategory = "Metal";
+            def.UtilityInputOffset = CellOffset.none;
+            def.UtilityOutputOffset = CellOffset.none;
             if (d.Light || d.Group == Module.Resources)
-                def.LogicInputPorts = LogicOperationalController.CreateSingleInputPortList(CellOffset.none);
+                def.LogicInputPorts = LogicOperationalController.CreateSingleInputPortList(
+                    d.Kind == Kind.WaterPurifier ? new CellOffset(1, 0) : CellOffset.none);
             switch (d.Kind)
             {
+                case Kind.WaterPurifier:
+                    def.RequiresPowerInput = true;
+                    def.PowerInputOffset = CellOffset.none;
+                    def.EnergyConsumptionWhenActive = 120f;
+                    def.InputConduitType = def.OutputConduitType = ConduitType.Liquid;
+                    def.UtilityInputOffset = new CellOffset(0, 1);
+                    def.UtilityOutputOffset = new CellOffset(1, 1);
+                    def.ViewMode = OverlayModes.LiquidConduits.ID;
+                    GeneratedBuildings.RegisterWithOverlay(OverlayScreen.LiquidVentIDs, d.Id);
+                    break;
+                case Kind.PressureVent:
+                case Kind.GasIntake:
+                    def.RequiresPowerInput = true;
+                    def.PowerInputOffset = CellOffset.none;
+                    // 普通排气为 0 W 时，原版需求面板会回退读取建筑定义的额定功率。
+                    def.EnergyConsumptionWhenActive = d.Kind == Kind.PressureVent ? 0f : GasPort.IntakeWatts;
+                    if (d.Kind == Kind.PressureVent) def.InputConduitType = ConduitType.Gas;
+                    else def.OutputConduitType = ConduitType.Gas;
+                    def.ViewMode = OverlayModes.GasConduits.ID;
+                    GeneratedBuildings.RegisterWithOverlay(OverlayScreen.GasVentIDs, d.Id);
+                    break;
+                case Kind.IndoorUnit:
+                case Kind.FloorUnit:
+                case Kind.AirPurifier:
+                    def.RequiresPowerInput = true;
+                    def.PowerInputOffset = CellOffset.none;
+                    def.EnergyConsumptionWhenActive = d.Indoor ? 240f : AirPurifier.LowWatts;
+                    break;
                 case Kind.Power:
                     def.RequiresPowerOutput = true;
                     def.GeneratorWattageRating = 40000f;
@@ -186,8 +232,6 @@ namespace OniKit
                     def.DragBuild = true;
                     break;
             }
-            def.UtilityInputOffset = CellOffset.none;
-            def.UtilityOutputOffset = CellOffset.none;
             return def;
         }
 
@@ -195,6 +239,10 @@ namespace OniKit
         {
             switch (design.Kind)
             {
+                case Kind.PressureVent:
+                    // 普通排气不依赖电网，缺电不能让原版电力组件锁死整座建筑。
+                    go.AddOrGet<NonEssentialEnergyConsumer>();
+                    break;
                 case Kind.Feeder: new CreatureFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
                 case Kind.Fish: new FishFeederConfig().ConfigureBuildingTemplate(go, prefab_tag); break;
                 case Kind.Display:
@@ -226,6 +274,30 @@ namespace OniKit
                 UnityEngine.Object.DestroyImmediate(go.GetComponent<ConduitConsumer>());
             }
             if (design.Group == Module.Resources || design.Light) go.AddOrGet<LogicOperationalController>();
+            if (design.GasPort)
+            {
+                GasPort.Configure(go, design.Kind == Kind.GasIntake);
+                return;
+            }
+            if (design.Kind == Kind.AirPurifier)
+            {
+                go.AddOrGet<EnergyConsumer>();
+                go.AddOrGet<CopyBuildingSettings>();
+                go.AddOrGet<RangeVisualizer>();
+                go.AddOrGet<AirPurifier>();
+                return;
+            }
+            if (design.SplitUnit)
+            {
+                if (design.Indoor)
+                {
+                    go.AddOrGet<EnergyConsumer>();
+                    // 允许原版复制工具跨机型复制温度和模式。
+                    go.AddOrGet<CopyBuildingSettings>().copyGroupTag = new Tag("OniKitIndoorUnit");
+                }
+                go.AddOrGet<SplitAir>().Indoor = design.Indoor;
+                return;
+            }
             if (design.Kind == Kind.Power) go.AddOrGet<Generator>();
             if (design.Kind == Kind.Feeder) new CreatureFeederConfig().DoPostConfigureComplete(go);
             if (design.Kind == Kind.Fish) new FishFeederConfig().DoPostConfigureComplete(go);
@@ -253,6 +325,37 @@ namespace OniKit
                 go.AddOrGet<KitChoice>();
         }
     }
+    public sealed class PressureVentConfig : KitConfig { public PressureVentConfig() : base(Kind.PressureVent) { } }
+    public sealed class GasIntakeConfig : KitConfig { public GasIntakeConfig() : base(Kind.GasIntake) { } }
+    public sealed class AirPurifierConfig : KitConfig { public AirPurifierConfig() : base(Kind.AirPurifier) { } }
+    public sealed class KitWaterPurifierConfig : KitConfig
+    {
+        public KitWaterPurifierConfig() : base(Kind.WaterPurifier) { }
+
+        private static void AddWastePort(GameObject go)
+        {
+            go.AddOrGet<ConduitSecondaryOutput>().portInfo =
+                new ConduitPortInfo(ConduitType.Liquid, new CellOffset(1, 0));
+        }
+
+        public override void DoPostConfigurePreview(BuildingDef def, GameObject go) => AddWastePort(go);
+        public override void DoPostConfigureUnderConstruction(GameObject go) => AddWastePort(go);
+
+        public override void DoPostConfigureComplete(GameObject go)
+        {
+            AddWastePort(go);
+            go.AddOrGet<LogicOperationalController>();
+            // 由净水器按两个出口的余量取水，保留原版供电和接管提示。
+            UnityEngine.Object.DestroyImmediate(go.GetComponent<ConduitConsumer>());
+            go.GetComponent<RequireInputs>().RequiresInputConduit = false;
+            go.GetComponent<RequireOutputs>().ignoreFullPipe = true;
+            go.AddOrGet<DualWaterPurifier>();
+            go.GetComponent<KPrefabID>().AddTag(GameTags.OverlayBehindConduits);
+        }
+    }
+    public sealed class IndoorUnitConfig : KitConfig { public IndoorUnitConfig() : base(Kind.IndoorUnit) { } }
+    public sealed class FloorUnitConfig : KitConfig { public FloorUnitConfig() : base(Kind.FloorUnit) { } }
+    public sealed class OutdoorUnitConfig : KitConfig { public OutdoorUnitConfig() : base(Kind.OutdoorUnit) { } }
     public sealed class KitLumberConfig : KitConfig { public KitLumberConfig() : base(Kind.Lumber) { } }
     public sealed class KitHeaterConfig : KitConfig { public KitHeaterConfig() : base(Kind.Heater) { } }
     public sealed class KitMedicineConfig : KitConfig { public KitMedicineConfig() : base(Kind.Medicine) { } }

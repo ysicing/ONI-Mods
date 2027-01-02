@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="576" viewBox="0 0 512 192">
+  <defs>
+    <linearGradient id="copper" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#fff0aa"/><stop offset=".25" stop-color="#edaf60"/><stop offset=".7" stop-color="#c67640"/><stop offset="1" stop-color="#764349"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" x2=".18" y1="0" y2="1">
+      <stop stop-color="#fff7d9"/><stop offset=".47" stop-color="#e8d8b3"/><stop offset=".84" stop-color="#b89a89"/><stop offset="1" stop-color="#847180"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#99abaf"/><stop offset=".48" stop-color="#657582"/><stop offset="1" stop-color="#3b394c"/>
+    </linearGradient>
+    <g id="bolt" stroke="#302535" stroke-width="1.2">
+      <circle r="2.1" fill="#ffdc91"/><path d="M-1 1 1-1"/>
+    </g>
+    <g id="case" stroke="#302535" stroke-linejoin="round">
+      <path d="M4 13 13 4H51L60 13V51L51 60H13L4 51Z" stroke-width="4" fill="url(#steel)"/>
+      <path d="M6 15 15 6H49L58 15" stroke="#e7ede3" fill="none" stroke-width="1.8"/>
+      <use xlink:href="#bolt" x="12" y="12"/><use xlink:href="#bolt" x="52" y="12"/>
+      <use xlink:href="#bolt" x="12" y="52"/><use xlink:href="#bolt" x="52" y="52"/>
+      <circle cx="32" cy="32" r="24" fill="url(#copper)" stroke-width="2.8"/>
+      <circle cx="32" cy="32" r="18.6" fill="#262536" stroke-width="2"/>
+    </g>
+    <g id="PressureVent">
+      <use xlink:href="#case"/>
+      <path d="M17 26H47M15 33H49M17 40H47" stroke="#78616a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M17 24H47M15 31H49M17 38H47" stroke="#ceb095" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 52V47H42V52L39 57H25Z" fill="url(#copper)" stroke="#302535" stroke-width="2"/>
+      <path d="M28 53 32 49 36 53" fill="none" stroke="#412b37" stroke-width="2"/>
+    </g>
+    <g id="GasIntake">
+      <use xlink:href="#case"/>
+      <path d="M13 23Q5 32 13 41M51 23Q59 32 51 41" fill="none" stroke="#98e3bd" stroke-width="4"/>
+      <path d="M22 12V17H42V12L39 7H25Z" fill="#99dfb2" stroke="#302535" stroke-width="2"/>
+      <path d="M28 11 32 15 36 11" fill="none" stroke="#302535" stroke-width="2"/>
+    </g>
+    <g id="blade">
+      <path d="M-3-1C-18-18-8-33 3-33Q22-28 12-22C4-17 1-12 3-5Z" fill="url(#steel)" stroke="#241f30" stroke-width="2"/>
+      <path d="M-8-14Q-11-26 1-30" fill="none" stroke="#f1e4c8" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="rotor">
+      <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(90)"/>
+      <use xlink:href="#blade" transform="rotate(180)"/><use xlink:href="#blade" transform="rotate(270)"/>
+      <circle r="8" fill="url(#copper)" stroke="#302535" stroke-width="3"/><circle r="3.3" fill="#302535"/>
+    </g>
+    <g id="arrow" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-9 4 0-3 9 4" stroke="#252134" stroke-width="7"/>
+      <path d="M-9 4 0-3 9 4" stroke="currentColor" stroke-width="4"/>
+    </g>
+    <linearGradient id="porcelain">
+      <stop stop-color="#9ca9bf"/><stop offset=".13" stop-color="#edeff1"/><stop offset=".32" stop-color="#fffff9"/>
+      <stop offset=".76" stop-color="#e7e8e9"/><stop offset=".9" stop-color="#c2cbd3"/><stop offset="1" stop-color="#929bb2"/>
+    </linearGradient>
+    <pattern id="perforations" patternUnits="userSpaceOnUse" width="5" height="5">
+      <circle cx="2.5" cy="3.2" r="1.45" fill="#fff"/><circle cx="2.5" cy="2.5" r="1.45" fill="#637084"/>
+    </pattern>
+    <g id="AirPurifier" stroke-linejoin="round">
+      <rect x="12" y="114" width="40" height="12" rx="3" fill="url(#steel)" stroke="#2c2536" stroke-width="3.5"/>
+      <path d="M7 26Q7 20 14 20H50Q57 20 57 26V114Q57 121 50 121H14Q7 121 7 114Z"
+            stroke="#2c2536" stroke-width="3.8" fill="url(#porcelain)"/>
+      <rect x="7" y="16" width="50" height="15" rx="7" stroke="#2c2536" stroke-width="3.4" fill="#faf8ee"/>
+      <rect x="12" y="19.5" width="40" height="8" rx="4" fill="#343243"/>
+      <path d="M18 20 16 27M24 20 22 27M30 20 28 27M36 20 34 27M42 20 40 27M48 20 46 27" stroke="#8e9bac" stroke-width="2"/>
+      <path d="M12 35V111" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="32" cy="50" r="13.8" fill="#fff"/>
+      <circle cx="32" cy="49" r="13.5" fill="#1a2032" stroke="#475060" stroke-width="1.4"/>
+      <path d="M26 53V49M32 53V46M38 53V43" stroke="#414957" stroke-width="3.5" stroke-linecap="round"/>
+      <g id="mi">
+        <rect x="27.5" y="66" width="9" height="8" rx="2.4" fill="#fa7026"/>
+        <path d="M29.5 72V68.3H32Q33.2 68.3 33.2 69.5V72M31.3 70V72M34.8 68.3V72" fill="none" stroke="#fff" stroke-width=".95"/>
+      </g>
+      <path d="M8 77H56" stroke="#858da2" stroke-width="1.2"/>
+      <rect x="11" y="80" width="42" height="35" rx="4" fill="url(#perforations)"/>
+      <path d="M15 117H49" stroke="#fff" stroke-width="1.2"/>
+    </g>
+    <g id="cartridge" stroke="#292637" stroke-linejoin="round">
+      <rect x="-16" y="49" width="32" height="57" rx="11" fill="currentColor" stroke-width="3.6"/>
+      <path d="M-5 55H6V98H-5Z" fill="#e2f9ff" stroke="none" opacity=".34"/>
+      <path d="M-11 60V92Q-11 98-6 99" stroke="#fff" stroke-width="2.8" opacity=".83" stroke-linecap="round" fill="none"/>
+      <path d="M10 59V96L5 102" stroke="#233654" opacity=".42" stroke-width="4" fill="none"/>
+      <rect x="-18" y="40" width="36" height="15" rx="4" fill="url(#porcelain)" stroke-width="3"/>
+      <path d="M-12 46H12M-12 50H12" stroke="#74899c" stroke-width="2" stroke-linecap="round"/>
+      <rect x="-14" y="99" width="28" height="8" rx="3" fill="url(#steel)" stroke-width="2.5"/>
+    </g>
+    <g id="WaterPurifier" stroke-linejoin="round" stroke-linecap="round">
+      <g stroke="#292536" stroke-width="3.5">
+        <rect x="17" y="114" width="28" height="12" rx="3" fill="url(#steel)"/>
+        <rect x="83" y="114" width="28" height="12" rx="3" fill="url(#steel)"/>
+        <path d="M3 27H125V40H3Z" fill="url(#copper)"/>
+        <rect x="11" y="12" width="106" height="108" rx="12" fill="url(#porcelain)" stroke-width="4.5"/>
+        <rect x="17" y="35" width="94" height="76" rx="9" fill="url(#steel)" stroke-width="2.5"/>
+      </g>
+      <path d="M18 27V23Q18 18 25 18H101" fill="none" stroke="white" stroke-width="3"/>
+      <path d="M36 46V33H92V45" fill="none" stroke="#292536" stroke-width="11"/>
+      <path d="M36 46V33H92V45" fill="none" stroke="url(#copper)" stroke-width="5"/>
+      <use xlink:href="#cartridge" x="38" color="#42b7ba"/>
+      <use xlink:href="#cartridge" x="90" color="#4a91e5"/>
+      <rect x="55" y="45" width="18" height="52" rx="8" fill="#1e2337" stroke="#332f3f" stroke-width="2"/>
+      <path d="M60 71H68M60 79H68M60 87H68" stroke="#414d64" stroke-width="4"/>
+      <use xlink:href="#mi" x="32" y="-48"/>
+      <path d="M33 23H42M86 23H95" stroke="#778a9d" stroke-width="2.4"/>
+      <path d="M19 115H109" stroke="white" stroke-width="2"/>
+    </g>
+    <g id="waterFlow" stroke="#e6ffff" stroke-width="1.3" fill="#efffff" fill-opacity=".7">
+      <circle cx="35" cy="65" r="2"/><circle cx="41" cy="81" r="2.8"/>
+      <circle cx="87" cy="72" r="2.7"/><circle cx="93" cy="89" r="1.8"/>
+    </g>
+    <g id="IndoorUnit" stroke="#302535" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M7 21Q7 13 16 13H113Q121 13 121 22L118 44Q117 51 108 52H20Q10 52 9 44Z" fill="url(#steel)" stroke-width="4"/>
+      <path d="M4 14Q4 7 15 7H112Q124 7 124 17L122 32Q122 40 114 41H15Q6 41 6 33Z" fill="url(#shell)" stroke-width="3.5"/>
+      <path d="M9 20V15Q9 11 17 11L100 11" fill="none" stroke="#fffbe2" stroke-width="2"/>
+      <path d="M12 32H115M17 35H100" stroke="#835e56" stroke-width="1.5"/>
+      <rect x="84" y="16" width="29" height="12" rx="5" fill="#312b3c" stroke-width="1.6"/>
+      <path d="M22 20Q28 13 33 20T44 20M22 25Q28 18 33 25T44 25" fill="none" stroke="#765553" stroke-width="2"/>
+      <path d="M16 41H113L108 51H21Z" fill="#242436" stroke-width="2"/>
+      <path d="M19 45H110" stroke="#8395a3" stroke-width="2.2"/>
+      <path d="M20 49 25 53H104L109 49Z" fill="url(#copper)" stroke-width="2"/>
+      <use xlink:href="#bolt" x="12" y="26"/><use xlink:href="#bolt" x="117" y="26"/>
+    </g>
+    <g id="FloorUnit" stroke="#302535" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 171H54L60 182V189H4V182Z" fill="url(#steel)" stroke-width="4"/>
+      <path d="M9 182H55" stroke="#e1a957" stroke-width="3"/>
+      <path d="M7 32Q6 17 18 16H46Q58 17 57 32L53 168Q53 177 45 177H19Q11 177 11 168Z" fill="url(#shell)" stroke-width="4"/>
+      <path d="M11 74L14 157M13 24Q16 20 23 20H44" fill="none" stroke="#fffbe6" stroke-width="2"/>
+      <path d="M8 66Q32 72 56 66L55 87Q32 93 9 87Z" fill="url(#copper)" stroke-width="2.5"/>
+      <rect x="16" y="72" width="32" height="12" rx="6" fill="#292335" stroke-width="2"/>
+      <rect x="12" y="24" width="40" height="37" rx="6" fill="#282737" stroke-width="3"/>
+      <path d="M16 30H48M16 38H48M16 46H48M16 54H48" stroke="#92a2aa" stroke-width="3.7"/>
+      <path d="M16 32H48M16 40H48M16 48H48M16 56H48" stroke="#484354" stroke-width="1.7"/>
+      <path d="M21 104Q26 98 32 104T43 104M21 110Q26 104 32 110T43 110" stroke="#89624f" stroke-width="2" fill="none"/>
+      <rect x="17" y="123" width="30" height="37" rx="5" fill="url(#steel)" stroke-width="2.5"/>
+      <path d="M22 129H42M22 135H42M22 141H42M22 147H42M22 153H42" stroke-width="3"/>
+      <use xlink:href="#bolt" x="18" y="168"/><use xlink:href="#bolt" x="46" y="168"/>
+    </g>
+    <g id="floorFlow" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M17 14 11 6M27 13 25 4M37 13 39 4M47 14 53 6"/>
+    </g>
+    <g id="OutdoorUnit" stroke="#302535" stroke-linejoin="round" stroke-width="3">
+      <path d="M14 100V124H36V106M87 102V124H108V96" fill="url(#steel)" stroke-width="4"/>
+      <path d="M16 118H34M89 118H106" stroke="#d89450" stroke-width="4"/>
+      <path d="M106 41Q123 37 123 53V92Q123 108 105 103" fill="none" stroke-width="10"/>
+      <path d="M106 41Q123 37 123 53V92Q123 108 105 103" fill="none" stroke="url(#copper)" stroke-width="5"/>
+      <rect x="5" y="14" width="111" height="100" rx="11" stroke-width="4" fill="url(#shell)"/>
+      <path d="M9 25Q9 18 18 18H100" stroke="#fffce5" fill="none"/>
+      <path d="M8 101H112M98 20V109" stroke-width="2" stroke="#88605a"/>
+      <path d="M103 37H111M103 43H111M103 49H111M103 55H111M103 61H111M103 67H111" stroke-linecap="round" stroke-width="2"/>
+      <rect x="102" y="78" width="10" height="18" rx="4" fill="#302535" stroke-width="2"/>
+      <use xlink:href="#bolt" x="14" y="24"/><use xlink:href="#bolt" x="108" y="24"/>
+      <use xlink:href="#bolt" x="14" y="107"/><use xlink:href="#bolt" x="107" y="107"/>
+      <circle cx="54" cy="64" r="43" fill="url(#copper)" stroke-width="3.5"/>
+      <circle cx="54" cy="64" r="36.6" fill="#282638"/>
+    </g>
+    <g id="display" fill="currentColor">
+      <circle cx="90" cy="22" r="2.7"/>
+      <path d="M97 25V21H100V25ZM102 25V19H105V25ZM107 25V18H110V25Z"/>
+    </g>
+    <g id="flow" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linecap="round">
+      <path d="M33 54 29 59M48 54 46 60M64 54V61M79 54 81 60M94 54 98 59"/>
+    </g>
+  </defs>
+  <g transform="translate(0 32)">
+  <use xlink:href="#PressureVent"/><use xlink:href="#arrow" color="#95eafa" x="32" y="27"/><use xlink:href="#arrow" color="#95eafa" x="32" y="37"/>
+  <use xlink:href="#GasIntake" x="64"/><use xlink:href="#rotor" transform="translate(96 32) scale(.5)"/>
+  <use xlink:href="#arrow" color="#a1ffbd" transform="translate(96 32) rotate(180)"/>
+  <use xlink:href="#IndoorUnit" y="64"/><use xlink:href="#display" color="#9ff6fa" y="64"/><use xlink:href="#flow" color="#6fddf5" y="64"/>
+  <use xlink:href="#OutdoorUnit" x="128"/><use xlink:href="#rotor" transform="translate(182 64)"/>
+  <rect x="233" y="81" width="4" height="12" rx="2" fill="#9ff6fa"/>
+  </g>
+  <use xlink:href="#FloorUnit" x="256"/>
+  <use xlink:href="#display" x="188" y="56" color="#ffad52"/>
+  <use xlink:href="#floorFlow" x="256" color="#ffad52"/>
+  <use xlink:href="#AirPurifier" x="320" y="64"/>
+  <use xlink:href="#WaterPurifier" x="384" y="64"/>
+</svg>

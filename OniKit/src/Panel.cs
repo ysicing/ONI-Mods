@@ -87,6 +87,8 @@ namespace OniKit
         private GUIStyle label, button, buildingLabel, heading, caption;
         private Image shade;
         private const int Width = 632, Height = 460;
+        // 每行三座建筑，顶部与底部为标题、说明和返回按钮留出空间。
+        private static readonly int ResourceHeight = 62 + (Design.All.Count(d => d.Group == Module.Resources) + 2) / 3 * 43 + 97;
         private static readonly Color Ink = new Color32(34, 36, 51, 255);
         private static readonly Color Button = new Color32(61, 66, 88, 255);
         private static readonly Color Accent = new Color32(146, 60, 97, 255);
@@ -138,7 +140,8 @@ namespace OniKit
             SyncOrbs();
         }
 
-        private float Scale => Mathf.Min(1.25f, Screen.width / 760f, Screen.height / 570f);
+        private float Scale => Mathf.Min(1.25f, Screen.width / 760f,
+            Screen.height / (page == Page.Resources ? ResourceHeight + 24f : 570f));
 
         private void SetPage(Page next)
         {
@@ -347,7 +350,8 @@ namespace OniKit
                     {
                         if (page == Page.Device) DrawLightPreview();
                         float left = page == Page.Device ? Screen.width / scale - Width - 22 : mid - Width / 2;
-                        int height = page == Page.Home ? HomeHeight : page == Page.Device ? DeviceHeight : Height;
+                        int height = page == Page.Home ? HomeHeight : page == Page.Device ? DeviceHeight :
+                            page == Page.Resources ? ResourceHeight : Height;
                         var rect = new Rect(left, (bottom - height) / 2, Width, height);
                         Paint(rect, Ink);
                         GUI.BeginGroup(rect);
@@ -379,7 +383,7 @@ namespace OniKit
             else if (page == Page.Device) Controls();
             else if (page == Page.Routes) Routes();
             else if (page == Page.Orbs) Orbs();
-            else Browse();
+            else Browse(height);
             string title = page == Page.Home ? "OniKit  ·  " + T("Kit") :
                 page == Page.Device && device != null ? T(device.Kind.ToString()) :
                 page == Page.Options ? T(selection.Title) : T(page.ToString());

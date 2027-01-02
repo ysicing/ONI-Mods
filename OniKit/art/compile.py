@@ -60,7 +60,8 @@ def write_kanim(folder, name, sprites, states, columns, rows, slot, bounds):
             for symbol in frame:
                 code = symbol_id(symbol)
                 anim += integer(code, 0, code, 0) + floats(1, 1, 1, 1)
-                anim += floats(1, 0, 0, 1, 0, y, 0)
+                # 仪表动画与机身使用同一个原点，挂点不再叠加半个机身的高度。
+                anim += floats(1, 0, 0, 1, 0, 0 if symbol.endswith("_target") else y, 0)
     (folder / (name + "_anim.bytes")).write_bytes(anim + integer(max(map(len, frames))) + table)
 
 
@@ -198,6 +199,102 @@ def resource_art(kind, spec):
     return sprites, states, bounds
 
 
+def hydro_battery(model):
+    bounds = (800, 800)
+    shell = '<use xlink:href="#station"/>'
+    spark = '<use xlink:href="#spark"/>'
+    icon = "".join(ET.tostring(child, encoding="unicode") for child in model if not child.tag.endswith("defs"))
+    sprites = {"ui": (icon, 184, 184), "place": (f'<g opacity=".5">{icon}</g>', *bounds),
+               "body": (shell, *bounds), "off": (f'<g opacity=".88">{shell}</g>', *bounds)}
+    anchors = ["meter_target", "water_target", "logicmeter_target"]
+    for name in anchors:
+        sprites[name] = ("", *bounds)
+    states = {"ui": [["ui"]], "place": [["place"]], "off": [["off"] + anchors],
+              "idle": [["body"] + anchors], "on": [["body"] + anchors], "working": []}
+    for i, intensity in enumerate((.25, .5, 1, .65)):
+        lamp = "pulse" + str(i)
+        sprites[lamp] = (f'<path d="M115 227 121 221 126 225 132 217 140 225" fill="none" '
+                         f'stroke="#d9ffff" stroke-width="3" opacity="{intensity}"/>', *bounds)
+        states["working"].append([lamp, "body"] + anchors)
+    sprites["red"] = ('<circle cx="128" cy="122" r="13" fill="#f1635e"/>', *bounds)
+    sprites["green"] = (spark, *bounds)
+    states["logicmeter"] = [["red"], ["green"]]
+    # 原版电池驱动 meter 和 logicmeter，右罐独立读取实际库存。
+    for meter, x, color in (("meter", 36, "amber"), ("water", 168, "aqua")):
+        states[meter] = []
+        for level in range(11):
+            symbol = meter + str(level)
+            bars = "".join(f'<use xlink:href="#cell" x="{x}" y="{165 - 11 * i}"/>' for i in range(level))
+            sprites[symbol] = (f'<g fill="url(#{color})">{bars}</g>', *bounds)
+            states[meter].append([symbol])
+    return sprites, states, bounds
+
+
+def appliance_art(kind, width, height):
+    bounds = (200 * width, 200 * height)
+    shell = f'<use xlink:href="#{kind}"/>'
+
+    def draw(frame, color, speed=1):
+        angle = (frame * 15) % 90
+        offset = frame % 3 - 1
+        if kind == "PressureVent":
+            return "".join(f'<use xlink:href="#arrow" color="{color}" x="32" y="{y - offset * 2}"/>'
+                           for y in (27, 37))
+        if kind == "GasIntake":
+            return (f'<use xlink:href="#rotor" transform="translate(32 32) scale(.5) rotate({angle})"/>'
+                    f'<use xlink:href="#arrow" color="{color}" transform="translate(32 {32 + offset * 2}) rotate(180)"/>')
+        if kind in ("AirPurifier", "WaterPurifier") and color == "#66606b":
+            return ""
+        if kind == "WaterPurifier":
+            level = frame // 2
+            return (f'<use xlink:href="#waterFlow" y="{6 - 2 * frame}"/>'
+                    f'<path d="M64 49Q74 63 64 64Q54 63 64 49Z" fill="{color}"/>'
+                    f'<path d="M60 {87 - level * 8}h8" stroke="#99ffcf" stroke-width="4" stroke-linecap="round"/>')
+        if kind == "AirPurifier":
+            bars = "".join(f"M{26 + 6 * i} 53V{49 - 3 * i}" for i in range(speed))
+            strokes = []
+            for i in range(-speed, speed + 1):
+                y = 14 - (frame * speed + abs(i)) % 6
+                strokes.append(f"M{32 + i * 6} {y}l{i} {-4 - speed}")
+            return (f'<g stroke="{color}" fill="none" stroke-linecap="round">'
+                    f'<circle cx="32" cy="49" r="10.6" stroke-width="1.6"/>'
+                    f'<path d="{bars}" stroke-width="3.5"/>'
+                    f'<path d="{"".join(strokes)}" stroke-width="2.8"/></g>')
+        if kind == "OutdoorUnit":
+            return (f'<use xlink:href="#rotor" transform="translate(54 64) rotate({angle})"/>'
+                    f'<rect x="105" y="81" width="4" height="12" rx="2" fill="{color}"/>')
+        if kind == "FloorUnit":
+            display, flow, offset = 'x="-68" y="56"', "floorFlow", -offset
+        else:
+            display, flow = "", "flow"
+        air = "" if color == "#66606b" else (
+            f'<use xlink:href="#{flow}" color="{color}" y="{offset * 2}" opacity="{.95 - .22 * (offset + 1)}"/>')
+        return f'<use xlink:href="#display" {display} color="{color}"/>{air}'
+
+    color = "#a1ffbd" if kind == "GasIntake" else "#88eafd"
+    icon = shell + draw(0, color)
+    scale = 184 / max(width, height)
+    sprites = {"ui": (icon, width * scale, height * scale), "place": (icon, *bounds),
+               "off": (shell + draw(0, "#66606b"), *bounds), "body": (shell, *bounds)}
+    states = {"ui": [["ui"]], "place": [["place"]], "off": [["off"]], "idle": [["off"]]}
+    sequences = {"working": color}
+    if kind in ("IndoorUnit", "FloorUnit", "OutdoorUnit"):
+        sequences["heating"] = "#ff9457"
+    if kind == "AirPurifier":
+        sequences = {"working": "#81ffc0", "medium": "#73eaff", "high": "#b4c4ff"}
+    for speed, (action, tint) in enumerate(sequences.items(), 1):
+        frames = []
+        for i in range(6):
+            name = action + str(i)
+            sprites[name] = (draw(i, tint, speed), *bounds)
+            frames.append([name, "body"])
+        states[action] = frames
+    # 原版排气口和泵的状态机使用这组过渡和循环名称。
+    states.update(on=states["working"][:1], working_pre=states["working"][:1],
+                  working_loop=states["working"], working_pst=states["working"][-1:], closed=states["off"])
+    return sprites, states, bounds
+
+
 def compile_art(output):
     namespace = "http://www.w3.org/2000/svg"
     ET.register_namespace("", namespace)
@@ -206,10 +303,18 @@ def compile_art(output):
                      for filename in ("buildings.svg", "models.svg"))
     defs = ''.join(ET.tostring(root.find("{*}defs"), encoding="unicode") for root in (sheet, models))
     resources = json.loads((Path(__file__).with_name("resources") / "sprites.json").read_text())
+    hydro = ET.parse(Path(__file__).with_name("HydroBattery.svg")).getroot()
+    appliances = {"PressureVent": (1, 1), "GasIntake": (1, 1), "IndoorUnit": (2, 1),
+                  "FloorUnit": (1, 3), "OutdoorUnit": (2, 2), "AirPurifier": (1, 2), "WaterPurifier": (2, 2)}
+    appliance_defs = ET.parse(Path(__file__).with_name("Ventilation.svg")).getroot().find("{*}defs")
     icons = {icon.get("id"): icon for icon in sheet.findall("{*}svg")}
-    for kind in sorted(icons.keys() | resources.keys()):
+    for kind in sorted(icons.keys() | resources.keys() | appliances.keys() | {"HydroBattery"}):
         name = "onikit_" + kind.lower()
-        if kind in resources:
+        if kind in appliances:
+            sprites, states, bounds = appliance_art(kind, *appliances[kind])
+        elif kind == "HydroBattery":
+            sprites, states, bounds = hydro_battery(hydro)
+        elif kind in resources:
             sprites, states, bounds = resource_art(kind, resources[kind])
         else:
             model = models.find(f"./{{*}}g[@id='{kind}']")
@@ -218,8 +323,13 @@ def compile_art(output):
             sprites, states, bounds = assemble(icons[kind], model)
         columns = 6 if len(sprites) > 12 else 3
         rows = (len(sprites) + columns - 1) // columns
-        w, h = (n * 4 // 5 + 4 for n in bounds)
-        parts = [f'<svg xmlns="{namespace}" xmlns:xlink="http://www.w3.org/1999/xlink" width="{columns*w}" height="{rows*h}">', defs]
+        # 双罐两组独立仪表有 22 帧，单帧 320 px 可使整张图集保持在 2048 px 内。
+        density = 2 if kind == "HydroBattery" else 4
+        w, h = (n * density // 5 + 4 for n in bounds)
+        symbols = ET.tostring(hydro.find("{*}defs"), encoding="unicode") if kind == "HydroBattery" else defs
+        if kind in appliances:
+            symbols = ET.tostring(appliance_defs, encoding="unicode")
+        parts = [f'<svg xmlns="{namespace}" xmlns:xlink="http://www.w3.org/1999/xlink" width="{columns*w}" height="{rows*h}">', symbols]
         for i, (art, _, _) in enumerate(sprites.values()):
             x, y = (i % columns) * w + 2, (i // columns) * h + 2
             parts.append(f'<svg x="{x}" y="{y}" width="{w-4}" height="{h-4}" viewBox="0 0 {bounds[0]*.32} {bounds[1]*.32}">{art}</svg>')
