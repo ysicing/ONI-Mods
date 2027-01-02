@@ -71,7 +71,7 @@ namespace OniKit
         {
             if (Panel.Instance == null || !Modules.Current.Enabled(Design.Group)) return;
             Game.Instance.userMenu.AddButton(gameObject, new KIconButtonMenu.ButtonInfo("action_control",
-                "OniKit · " + T("Adjust"), () => Panel.Instance.OpenDevice(this),
+                T("Adjust"), () => Panel.Instance.OpenDevice(this),
                 tooltipText: T(Kind.ToString())), 0f);
         }
 

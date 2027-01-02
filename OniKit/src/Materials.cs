@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -43,25 +42,6 @@ namespace OniKit
             item.UpdateCachedCell(cell);
         }
 
-        internal static void Bottle(int cell, int target)
-        {
-            int destination = target < 0 ? cell : target;
-            var pos = Grid.CellToPosCBC(destination, Grid.SceneLayer.Ore);
-            // 模拟线程可能只扣到部分质量。只凭本次回调装瓶，不提前复制网格快照。
-            int ticket = Game.Instance.massConsumedCallbackManager.Add((sample, _) =>
-            {
-                if (!(sample.mass > 0)) return;
-                var element = ElementLoader.elements[sample.elemIdx];
-                if (element.IsGas)
-                    GasSourceManager.Instance.CreateChunk(element, sample.mass, sample.temperature,
-                        sample.diseaseIdx, sample.diseaseCount, pos);
-                else
-                    LiquidSourceManager.Instance.CreateChunk(element, sample.mass, sample.temperature,
-                        sample.diseaseIdx, sample.diseaseCount, pos);
-            }, null, "OniKit.Bottle").index;
-            SimMessages.ConsumeMass(cell, Grid.Element[cell].id, Grid.Mass[cell], (byte)1, (byte)1, ticket);
-        }
-
         internal static bool CanPour(Pickupable item, int cell)
         {
             if (item.GetComponent<SubstanceChunk>() == null) return false;
@@ -81,16 +61,17 @@ namespace OniKit
 
     internal sealed class LastMove
     {
-        private readonly List<System.Tuple<Pickupable, int, float>> items = new List<System.Tuple<Pickupable, int, float>>();
-        private int destination;
-        internal bool Available => items.Count > 0 && Grid.IsValidCellInWorld(destination, ClusterManager.Instance.activeWorldId);
+        private readonly List<(Pickupable item, int from, float mass, int to)> items =
+            new List<(Pickupable, int, float, int)>();
+        private int world;
+        internal bool Available => items.Count > 0 && world == ClusterManager.Instance.activeWorldId;
 
         internal void Clear() => items.Clear();
 
         internal void Move(Pickupable item, int from, int to)
         {
-            destination = to;
-            items.Add(Tuple.Create(item, from, item.TotalAmount));
+            world = ClusterManager.Instance.activeWorldId;
+            items.Add((item, from, item.TotalAmount, to));
             Materials.Move(item, to);
         }
 
@@ -99,12 +80,12 @@ namespace OniKit
             int count = 0;
             foreach (var record in items)
             {
-                var item = record.Item1;
+                var item = record.item;
                 // 已合堆、被拿走或已被任务预留的物品不再属于这次搬运。
-                if (Materials.Movable(item) && Grid.PosToCell(item.gameObject) == destination &&
-                    item.TotalAmount == record.Item3 && area.Open(record.Item2))
+                if (Materials.Movable(item) && Grid.PosToCell(item.gameObject) == record.to &&
+                    item.TotalAmount == record.mass && area.Open(record.from))
                 {
-                    Materials.Move(item, record.Item2);
+                    Materials.Move(item, record.from);
                     count++;
                 }
             }

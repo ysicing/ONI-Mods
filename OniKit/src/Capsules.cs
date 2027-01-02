@@ -10,14 +10,16 @@ namespace OniKit
     {
         // 与 capsules.svg 的槽位一致。菜单、光标和场景共用同一张图集。
         internal static readonly Tool[] Tools =
-            { Tool.Dig, Tool.Build, Tool.Dismantle, Tool.WaterLock, Tool.Gas, Tool.Liquid, Tool.Sweep };
+            { Tool.Dig, Tool.Build, Tool.Dismantle, Tool.WaterLock, Tool.Gas, Tool.Liquid, Tool.Sweep,
+                Tool.Vacuum, Tool.Mine, Tool.Pickup, Tool.Background, Tool.Sphere };
         private readonly Texture2D atlas = new Texture2D(2, 2);
-        private readonly Sprite[] sprites = new Sprite[Tools.Length + 4];
+        private readonly Sprite[] sprites = new Sprite[Tools.Length + 5];
         internal Sprite Icon(Tool tool) => sprites[Array.IndexOf(Tools, tool)];
         internal Sprite Beam => sprites[Tools.Length];
         internal Sprite Spark => sprites[Tools.Length + 1];
         internal Sprite Ring => sprites[Tools.Length + 2];
         internal Sprite Vortex => sprites[Tools.Length + 3];
+        internal Sprite OrbIcon => sprites[Tools.Length + 4];
 
         internal CapsuleArt()
         {
@@ -53,7 +55,7 @@ namespace OniKit
             var origin = Grid.CellToPosCCC(s.Start, Grid.SceneLayer.FXFront2);
             root.transform.position = origin;
             vortex = s.BlackHole;
-            inward = vortex || s.Fluid;
+            inward = vortex || s.Captures;
             switch (s.Tool)
             {
                 case Tool.Dig: tint = new Color32(255, 194, 75, 255); break;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace OniKit
@@ -28,13 +29,20 @@ namespace OniKit
         {
             var area = new Area();
             if (!s.Bounds(out var rect) || (s.NeedsCreative && !s.Creative)) return area;
-            if (s.Tool == Tool.WaterLock && !s.HasSupport()) return area;
+            if (s.Tool == Tool.WaterLock && !s.Matrix && !s.HasSupport()) return area;
             foreach (var brain in Components.Brains)
             {
                 if (brain == null) continue;
                 int cell = Grid.PosToCell(brain);
                 area.occupied.Add(cell);
                 if (brain.GetComponent<MinionIdentity>() != null) area.occupied.Add(Grid.CellAbove(cell));
+            }
+            if (s.Sphere && (CapsuleData.Current == null || !area.Free(s, s.Start))) return area;
+            if (s.Routes && (s.Tool == Tool.Dig || s.Tool == Tool.Mine) &&
+                !area.Free(s, CapsuleData.Current.Point(s.World, 2)))
+            {
+                area.BlockedDestination = true;
+                return area;
             }
             int destination = s.Destination;
             if ((s.NeedsPoint || destination >= 0) && !area.Free(s, destination))
@@ -46,10 +54,9 @@ namespace OniKit
             var room = s.Room ? rooms.GetCavityForCell(s.Start) : null;
             if (s.Room && room == null) return area;
             var seen = new HashSet<GameObject>();
-            for (int y = rect.yMin; y < rect.yMax; y++)
-            for (int x = rect.xMin; x < rect.xMax; x++)
+            float used = 0;
+            foreach (int cell in s.Region(rect))
             {
-                int cell = Grid.XYToCell(x, y);
                 if (!s.Visible(cell) || area.occupied.Contains(cell) ||
                     (s.Room && rooms.GetCavityForCell(cell) != room)) continue;
                 int before = area.Count;
@@ -65,11 +72,16 @@ namespace OniKit
                 }
                 else if (s.HandlesItems)
                 {
-                    if (destination == cell && s.Tool != Tool.Release) continue;
                     foreach (var item in Materials.At(cell))
                     {
                         var primary = item.GetComponent<PrimaryElement>();
-                        if (!s.Matches(primary.ElementID)) continue;
+                        if (!s.Matches(primary.ElementID) || (s.MarkedOnly && !item.HasTag(GameTags.Garbage))) continue;
+                        if (!s.Removes)
+                        {
+                            int target = s.DestinationFor(primary.Element, cell);
+                            if (target == cell && s.Tool != Tool.Release && !s.Vent) continue;
+                            if (!area.Free(s, target)) { area.BlockedDestination = true; return area; }
+                        }
                         // 合堆后仍可能沿用原对象，不能把新加入的物资一并销毁。
                         if (preview != null && (!preview.items.TryGetValue(item, out var old) || old.cell != cell ||
                             old.id != primary.ElementID || (s.Removes && old.mass != primary.Mass))) continue;
@@ -91,13 +103,25 @@ namespace OniKit
                         // 预览后流入同种物质时，销毁量也不能超过该格确认的质量。
                         mass = Math.Min(mass, old.mass);
                     }
-                    else if (s.Captures) area.AddMass(element.tag, mass);
+                    if (s.Captures)
+                    {
+                        mass = s.Portion(mass, used);
+                        if (mass <= 0) continue;
+                        if (s.Routes && !s.Purges(element.id) && !area.Free(s, s.DestinationFor(element, cell)))
+                        {
+                            area.BlockedDestination = true;
+                            return area;
+                        }
+                        used += mass;
+                        if (preview == null) area.AddMass(element.tag, mass);
+                    }
                     area.elements.Add(cell, (element.id, mass));
                 }
                 if (area.Count != before) area.Cells.Add(cell);
             }
             // 水门是完整模板；任意一格不安全时不生成半扇门。
-            if (s.Tool == Tool.WaterLock && area.Count != s.Layers.Count) return new Area();
+            if (s.Tool == Tool.WaterLock && area.Count != (s.Matrix ?
+                s.Pattern.Count(id => id != SimHashes.Vacuum) : s.Layers.Count)) return new Area();
             return area;
         }
 
@@ -107,13 +131,26 @@ namespace OniKit
                 Grid.Objects[cell, (int)ObjectLayer.FoundationTile] != null) return false;
             var e = Grid.Element[cell];
             if (e.id == SimHashes.Void || e.id == SimHashes.Unobtanium || !s.Matches(e.id)) return false;
+            if (s.Space)
+                return !Grid.Solid[cell] && Grid.Objects[cell, (int)ObjectLayer.Backwall] == null &&
+                    (BackwallManager.HasBackwall(cell) || World.Instance.zoneRenderData.worldZoneTypes[cell] != ProcGen.SubWorld.ZoneType.Space);
             if (s.Captures)
                 return Grid.Mass[cell] > 0 && !s.Protected(cell) &&
-                    ((e.IsLiquid && s.Tool != Tool.Gas) || (e.IsGas && !e.IsVacuum && s.Tool != Tool.Liquid));
+                    ((e.IsLiquid && s.Tool != Tool.Gas) || (e.IsGas && !e.IsVacuum && s.Tool != Tool.Liquid && !s.Sphere));
             switch (s.Tool)
             {
                 case Tool.Dig:
                 case Tool.Mine:
+                    if (s.Tool == Tool.Mine)
+                    {
+                        if (e.hardness > s.Hardness) return false;
+                        if (s.Capsule && s.CheckWalls)
+                        {
+                            Grid.CellToXY(s.Start, out int x, out int y);
+                            Grid.CellToXY(cell, out int tx, out int ty);
+                            if (!Grid.TestLineOfSight(x, y, tx, ty, BlocksMining, true, false)) return false;
+                        }
+                    }
                     var dig = Diggable.GetDiggable(cell);
                     return Grid.Solid[cell] && e.IsSolid && !Diggable.Undiggable(e) && (dig == null || dig.GetWorker() == null)
                         && (s.Tool == Tool.Mine || (dig != null && dig.WillDigTile()));
@@ -130,21 +167,38 @@ namespace OniKit
             }
         }
 
+        private static bool BlocksMining(int cell) => Grid.Foundation[cell] ||
+            Grid.Objects[cell, (int)ObjectLayer.FoundationTile] != null;
+
         internal int Execute(Selection s, LastMove undo)
         {
             // 预览期间世界可能继续模拟。只执行预览集合与当前仍然合法的操作的交集。
             var safe = Inspect(s, this);
-            if (safe.Count == 0) return 0;
-            if (!s.Removes && (s.Tool == Tool.Sweep || s.Tool == Tool.Move)) undo.Clear();
+            if (safe.Count == 0 || safe.BlockedDestination) return 0;
+            var output = new Dispenser(s.World);
+            if (!s.Removes && s.HandlesItems && s.Tool != Tool.Release) undo.Clear();
             foreach (var pair in safe.items)
-                if (s.Removes) Util.KDestroyGameObject(pair.Key.gameObject);
-                else if (s.Tool == Tool.Release) Materials.Pour(pair.Key, s.Destination);
-                else undo.Move(pair.Key, pair.Value.cell, s.Destination);
+            {
+                var item = pair.Key;
+                if (s.Removes) Util.KDestroyGameObject(item.gameObject);
+                else if (s.Tool == Tool.Release) Materials.Pour(item, s.Destination);
+                else
+                {
+                    var p = item.GetComponent<PrimaryElement>();
+                    int dest = s.DestinationFor(p.Element, pair.Value.cell);
+                    if (s.Vent && item.GetComponent<SubstanceChunk>() != null && (p.Element.IsLiquid || p.Element.IsGas) &&
+                        output.Pour(dest, p.ElementID, p.Mass, p.Temperature, p.DiseaseIdx, p.DiseaseCount))
+                        Util.KDestroyGameObject(item.gameObject);
+                    else if (dest != pair.Value.cell) undo.Move(item, pair.Value.cell, dest);
+                }
+            }
             foreach (var job in safe.jobs)
                 if (job != null) Orders.Complete(job, s.Creative);
             foreach (var pair in safe.elements)
-                if (s.Removes) SimMessages.ConsumeMass(pair.Key, pair.Value.id, pair.Value.mass, (byte)1, (byte)1, -1);
-                else ApplyCell(s, pair.Key);
+                if (s.Purges(pair.Value.id)) SimMessages.ConsumeMass(pair.Key, pair.Value.id, pair.Value.mass, (byte)1, (byte)1, -1);
+                else if (s.Captures) output.Extract(s, pair.Key, pair.Value.id, pair.Value.mass);
+                else if (!s.Space || BackwallManager.HasBackwall(pair.Key)) ApplyCell(s, pair.Key);
+            if (s.Space) CapsuleData.Current.Expose(safe.elements.Keys);
             return safe.Count;
         }
 
@@ -152,12 +206,12 @@ namespace OniKit
         {
             switch (s.Tool)
             {
-                case Tool.Vacuum:
-                case Tool.Gas:
-                case Tool.Liquid: Materials.Bottle(cell, s.Target); break;
                 case Tool.Dig:
                 case Tool.Mine:
-                case Tool.Background: SimMessages.Dig(cell, -1, false, s.Tool == Tool.Background); break;
+                    if (s.Routes) CapsuleData.Current.SendOre(cell, s.World);
+                    SimMessages.Dig(cell, -1, false, false);
+                    break;
+                case Tool.Background: SimMessages.Dig(cell, -1, false, true); break;
                 case Tool.Climate:
                     float delta = s.Kelvin - Grid.Temperature[cell];
                     float energy = Grid.Mass[cell] * Grid.Element[cell].specificHeatCapacity * delta;
@@ -170,7 +224,7 @@ namespace OniKit
                 case Tool.WaterLock:
                 case Tool.Fill:
                 case Tool.Habitat:
-                    var id = s.Tool == Tool.WaterLock ? s.Layers[(cell - s.Start) / Grid.WidthInCells] : s.Material;
+                    var id = s.Matrix ? s.Pattern[s.PatternIndex(cell)] : s.Tool == Tool.WaterLock ? s.Layers[(cell - s.Start) / Grid.WidthInCells] : s.Material;
                     SimMessages.ReplaceElement(cell, id, CellEventLogger.Instance.DebugTool, s.Kg, s.Kelvin,
                         byte.MaxValue, 0, -1);
                     break;

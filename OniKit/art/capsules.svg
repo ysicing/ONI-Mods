@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="1408" height="128" viewBox="0 0 1056 96">
+     width="2176" height="128" viewBox="0 0 1632 96">
   <defs>
     <style>
       .edge{stroke:#241f32;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
@@ -78,6 +78,24 @@
     <use xlink:href="#pod"/>
     <use xlink:href="#swirl" transform="translate(28 28) scale(.41667)"/>
   </g>
+  <g transform="translate(672)" color="#93f2de">
+    <use xlink:href="#pod"/><path class="mark" stroke-width="3" d="M37 37L44 44M37 59L44 52M59 37L52 44M59 59L52 52"/>
+    <circle cx="48" cy="48" r="5" fill="currentColor"/>
+  </g>
+  <g transform="translate(768)" color="#ed9951">
+    <use xlink:href="#pod"/><path class="mark" d="M37 58L54 41M41 36Q56 36 60 53"/>
+  </g>
+  <g transform="translate(864)" color="#ffd761">
+    <use xlink:href="#pod"/><path class="mark" d="M37 40V49A11 11 0 0 0 59 49V40M36 46H39M57 46H60"/>
+  </g>
+  <g transform="translate(960)" color="#aa9cff">
+    <use xlink:href="#pod"/><path class="mark" stroke-width="3" d="M36 42H51V50H34M41 51V59M48 58H58M54 36L61 43M54 43L61 36"/>
+  </g>
+  <g transform="translate(1056)" color="#3ad3ff">
+    <use xlink:href="#pod"/><circle cx="48" cy="48" r="13" fill="currentColor"/>
+    <path fill="#246dec" d="M35 48Q42 43 50 48T61 48A13 13 0 0 1 35 48"/><path class="shine" d="M40 45Q41 41 46 40"/>
+  </g>
+  <g transform="translate(480)">
   <rect x="672" y="2" width="96" height="92" fill="url(#beam)"/>
   <circle cx="816" cy="48" r="46" fill="url(#star)"/>
   <path fill="white" d="M816 9 821 43 851 48 821 53 816 87 811 53 781 48 811 43Z"/>
@@ -86,4 +104,12 @@
     <circle cx="912" cy="48" r="36" stroke-width="4" stroke-dasharray="14 9"/>
   </g>
   <use xlink:href="#swirl" x="960"/>
+  </g>
+  <g transform="translate(1536)">
+    <circle class="edge" cx="48" cy="48" r="38" fill="#74deef"/>
+    <path fill="#388bd8" d="M12 47Q29 39 48 47T84 47A36 36 0 0 1 12 47Z"/>
+    <path fill="#344899" d="M15 62Q30 67 48 62T81 62A36 36 0 0 1 15 62Z"/>
+    <path class="shine" stroke-width="5" d="M24 40Q29 25 43 23"/>
+    <circle cx="57" cy="24" r="4" fill="#ebfffc"/>
+  </g>
 </svg>

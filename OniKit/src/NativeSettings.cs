@@ -25,6 +25,8 @@ namespace OniKit
             foreach (string key in new[] { "Adjust", "Temp", "Watts", "Flow", "Payload", "Lux", "Radius", "NightLevel",
                 "Capture", "Work", "Capsules", "Art", "ModulesHint", "NoResearch", "Basic", "Advanced" })
                 Strings.Add(Key(key), T(key));
+            foreach (var tool in CapsuleArt.Tools)
+                Strings.Add(Key("Pod" + tool), T("Pod" + tool));
         }
     }
 

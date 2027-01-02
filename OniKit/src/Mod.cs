@@ -17,7 +17,7 @@ namespace OniKit
 {
     public sealed class Mod : KMod.UserMod2
     {
-        internal const string Version = "0.4.0";
+        internal const string Version = "0.5.1";
 
         public override void OnLoad(Harmony harmony)
         {
@@ -61,6 +61,52 @@ namespace OniKit
         {
             get => capsules ?? true;
             set => capsules = value;
+        }
+
+        [Option("STRINGS.UI.ONIKIT.PODDIG", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodDig { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODBUILD", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodBuild { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODDISMANTLE", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodDismantle { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODWATERLOCK", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodWaterLock { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODGAS", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodGas { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODLIQUID", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodLiquid { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODSWEEP", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodSweep { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODVACUUM", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodVacuum { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODMINE", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodMine { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODPICKUP", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodPickup { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODBACKGROUND", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodBackground { get; set; } = true;
+        [Option("STRINGS.UI.ONIKIT.PODSPHERE", null, "STRINGS.UI.ONIKIT.CAPSULES")]
+        public bool PodSphere { get; set; } = true;
+
+        internal bool Allows(Tool tool)
+        {
+            if (!Capsules) return false;
+            switch (tool)
+            {
+                case Tool.Dig: return PodDig;
+                case Tool.Build: return PodBuild;
+                case Tool.Dismantle: return PodDismantle;
+                case Tool.WaterLock: return PodWaterLock;
+                case Tool.Gas: return PodGas;
+                case Tool.Liquid: return PodLiquid;
+                case Tool.Sweep: return PodSweep;
+                case Tool.Vacuum: return PodVacuum;
+                case Tool.Mine: return PodMine;
+                case Tool.Pickup: return PodPickup;
+                case Tool.Background: return PodBackground;
+                case Tool.Sphere: return PodSphere;
+                default: return false;
+            }
         }
 
         [Option("STRINGS.UI.ONIKIT.ART", "STRINGS.UI.ONIKIT.MODULESHINT")]

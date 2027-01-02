@@ -50,6 +50,7 @@ namespace OniKit
                     switch (selection.Tool)
                     {
                         case Tool.Gas: return e.IsGas;
+                        case Tool.Sphere:
                         case Tool.Liquid: return e.IsLiquid;
                         case Tool.Mine: return e.IsSolid;
                         case Tool.Vacuum:
@@ -109,6 +110,7 @@ namespace OniKit
                         return;
                     }
                     if (purpose == Purpose.Material) selection.Material = id;
+                    else if (selection.Matrix) selection.Pattern[targetLayer] = id;
                     else selection.Layers[targetLayer] = id;
                 }
                 SetPage(parent);
@@ -121,6 +123,12 @@ namespace OniKit
                 if (Press(new Rect(20, 346, 90, 38), "‹")) listPage = (listPage + pages - 1) % pages;
                 GUI.Label(new Rect(112, 346, 408, 38), (listPage + 1) + " / " + pages, button);
                 if (Press(new Rect(522, 346, 90, 38), "›")) listPage = (listPage + 1) % pages;
+            }
+            if (purpose == Purpose.Layer && selection.Matrix && Press(Box(2, 3, 400), T("LeaveEmpty")))
+            {
+                selection.Pattern[targetLayer] = SimHashes.Vacuum;
+                Back();
+                return;
             }
             if (purpose != Purpose.Filter) return;
             if (Press(new Rect(201, 400, 168, 42), T("All"))) pendingFilter.Clear();

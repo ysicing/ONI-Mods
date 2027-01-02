@@ -92,7 +92,7 @@ namespace OniKit
             if (Event.current.type == EventType.Repaint)
             {
                 foreach (int cell in preview.Cells)
-                    Paint(ScreenCell(cell), s.Removes || s.NeedsCreative || s.Tool == Tool.Dismantle ? Danger : Tile);
+                    Paint(ScreenCell(cell), s.Destructive || s.NeedsCreative || s.Tool == Tool.Dismantle ? Danger : Tile);
                 if (s.Capsule) DrawPod(s);
             }
             const int perPage = 4;
@@ -114,9 +114,12 @@ namespace OniKit
             if (Press(new Rect(bar.x + 12, y, 150, 40), T(s.Capsule ? "ReAim" : "Again"))) { SetPage(Page.Draw); return; }
             if (Press(new Rect(bar.x + 170, y, 150, 40), T("Cancel"))) { Back(); return; }
             bool confirm = confirmUntil > Time.realtimeSinceStartup;
-            string action = s.Removes ? (confirm ? "ConfirmErase" : "Eliminate") : s.Capsule ? "Deploy" : "Apply";
+            string action = s.Capsule ? "Deploy" : "Apply";
+            if (s.Space) action = confirm ? "ConfirmSpace" : "Expose";
+            else if (s.PurgeDirty) action = confirm ? "ConfirmPurge" : "PurgeDirty";
+            else if (s.Removes) action = confirm ? "ConfirmErase" : "Eliminate";
             if (!PressOnce(new Rect(bar.x + 330, y, 272, 40), T(action))) return;
-            if (s.Removes && !confirm)
+            if (s.Destructive && !confirm)
             {
                 confirmUntil = Time.realtimeSinceStartup + KitDevice.ConfirmationSeconds;
                 return;
@@ -131,7 +134,16 @@ namespace OniKit
 
         private void ApplySelection()
         {
-            try { Message(T("Done", preview.Execute(selection, undo))); }
+            try
+            {
+                int done = preview.Execute(selection, undo);
+                if (done > 0 && selection.Capsule)
+                {
+                    if (selection.Space) lastSpace = selection;
+                    else if (selection.Tool == Tool.Mine) lastMine = selection;
+                }
+                Message(T("Done", done));
+            }
             finally { SetPage(Page.Closed); }
         }
 
@@ -148,7 +160,8 @@ namespace OniKit
         private void DrawWorld(float mid, float bottom)
         {
             if (page == Page.Launch) return;
-            var s = selection;
+            if (page == Page.Map) { DrawRoutes(mid, bottom); return; }
+            var s = editingRoute >= 0 ? new Selection { World = world } : selection;
             var e = Event.current;
             if (s.Target >= 0 && s.Visible(s.Target)) Paint(ScreenCell(s.Target), Marker);
             if (page == Page.Review) { DrawReview(mid, bottom); return; }
@@ -169,7 +182,21 @@ namespace OniKit
                 key = page == Page.Target || s.Place ? "KeyPoint" : dragging ? "KeyEnd" : "KeyStart";
                 Paint(ScreenCell(cursor), s.Visible(cursor) ? Marker : Danger);
             }
-            GUI.Label(strip, T(key), button);
+            if (Direct && editingRoute < 0 && (page == Page.Draw || s.NeedsPoint))
+            {
+                GUI.Label(new Rect(strip.x + 8, strip.y, 446, 43), T(s.Title) + "  ·  " + T(key), button);
+                if (Press(new Rect(strip.xMax - 142, strip.y, 142, 43), T("Adjust")))
+                {
+                    SetPage(Page.Options);
+                    return;
+                }
+                if (keyCell < 0 && strip.Contains(e.mousePosition))
+                {
+                    if (e.type == EventType.MouseUp) dragging = false;
+                    return;
+                }
+            }
+            else GUI.Label(strip, T(key), button);
             if (page == Page.Target)
             {
                 if (s.Open(cursor)) Paint(ScreenCell(cursor), Tile);
@@ -177,8 +204,15 @@ namespace OniKit
                 {
                     e.Use();
                     if (!s.Open(cursor)) { Message(T("NeedOpen")); return; }
+                    if (editingRoute >= 0)
+                    {
+                        CapsuleData.Current.SetPoint(world, editingRoute, cursor);
+                        editingRoute = -1;
+                        SetPage(Page.Routes);
+                        return;
+                    }
                     s.Target = cursor;
-                    s.Discard = false;
+                    s.Output = Delivery.Point;
                     SetPage(s.NeedsPoint ? Page.Draw : Page.Options);
                 }
                 return;
@@ -196,9 +230,14 @@ namespace OniKit
             {
                 var start = ScreenCell(Grid.XYToCell(rect.xMin, rect.yMax - 1));
                 var end = ScreenCell(Grid.XYToCell(rect.xMax - 1, rect.yMin));
-                Paint(Rect.MinMaxRect(start.x, start.y, end.xMax, end.yMax), s.Removes ? Danger : Tile);
+                if (s.Sphere || s.Matrix || s.ScanCells > 0)
+                {
+                    foreach (int cell in s.Region(rect))
+                        Paint(ScreenCell(cell), s.Destructive ? Danger : Tile);
+                }
+                else Paint(Rect.MinMaxRect(start.x, start.y, end.xMax, end.yMax), s.Destructive ? Danger : Tile);
                 if (s.Capsule) DrawPod(s);
-                if (s.Tool == Tool.WaterLock)
+                if (s.Tool == Tool.WaterLock && !s.Matrix)
                     for (int i = 0; i < s.Layers.Count; i++)
                     {
                         var r = ScreenCell(s.Start + i * Grid.WidthInCells);
@@ -213,13 +252,13 @@ namespace OniKit
             preview = Area.Inspect(s);
             if (preview.BlockedDestination)
             {
-                Message(T("BlockedPoint"));
+                Message(T(s.Routes ? "MissingRoute" : "BlockedPoint"));
                 if (s.Target >= 0) SetPage(Page.Target);
                 return;
             }
             if (preview.Count == 0)
             {
-                Message(T(s.Tool == Tool.WaterLock && !s.HasSupport() ? "NeedSupport" : s.Capsule ? "EmptyPod" : "Empty"));
+                Message(T(s.Tool == Tool.WaterLock && !s.Matrix && !s.HasSupport() ? "NeedSupport" : s.Capsule ? "EmptyPod" : "Empty"));
                 return;
             }
             Review();

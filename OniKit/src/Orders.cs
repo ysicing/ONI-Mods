@@ -9,7 +9,7 @@ namespace OniKit
         // 同一种材料可占用两个材料栏，必须按合计质量检查，否则同一堆会被计算两次。
         internal static bool CanBuild(Constructable plan, bool creative, bool supply)
         {
-            if (plan == null || plan.GetWorker() != null || plan.IsReplacementTile)
+            if (plan == null || plan.GetWorker() != null)
                 return false;
             var storage = plan.GetComponent<Storage>();
             var building = plan.GetComponent<Building>();
@@ -18,8 +18,17 @@ namespace OniKit
             foreach (int cell in building.PlacementCells)
             {
                 if (!Grid.IsValidCellInWorld(cell, ClusterManager.Instance.activeWorldId) || !Grid.IsVisible(cell) ||
-                    Grid.Solid[cell] || Grid.Objects[cell, (int)ObjectLayer.Plants] != null ||
+                    Grid.Objects[cell, (int)ObjectLayer.Plants] != null ||
                     (building.Def.ObjectLayer == ObjectLayer.Backwall && BackwallManager.HasBackwall(cell))) return false;
+                if (plan.IsReplacementTile)
+                {
+                    // 替换流程交给游戏处理材料返还与管线重连，候选建筑失效时不强行覆盖。
+                    var old = building.Def.GetReplacementCandidate(cell);
+                    if (old == null || old == plan.gameObject || old.GetComponent<BuildingComplete>() == null) return false;
+                    var removal = old.GetComponent<Deconstructable>();
+                    if (removal != null && (removal.GetWorker() != null || removal.IsMarkedForDeconstruction())) return false;
+                }
+                else if (Grid.Solid[cell]) return false;
             }
             var masses = building.Def.Mass;
             var tags = plan.SelectedElementsTags;

@@ -156,7 +156,7 @@ namespace OniKit
             {
                 var s = new Selection { Tool = tool, Target = 27 };
                 Check(!s.Removes && s.Destination == 27, "never discard by default " + tool);
-                s.Discard = true;
+                s.Output = Delivery.Eliminate;
                 bool fluid = tool == Tool.Liquid || tool == Tool.Gas;
                 Check(s.Removes == fluid && (!fluid || s.Destination < 0), "only selected fluids " + tool);
             }
@@ -164,14 +164,34 @@ namespace OniKit
             {
                 var s = new Selection { Tool = tool, Capsule = true, Start = 12 };
                 Check(s.Place && !s.NeedsPoint && s.Protect && !s.Creative, "safe placement " + tool);
-                Check(s.Removes == (tool == Tool.Gas || tool == Tool.Liquid), "purifiers only " + tool);
+                Check(!s.Removes, "every new capsule is non-destructive by default " + tool);
+                Check(new Modules().Allows(tool), "listed capsule is enabled " + tool);
             }
             var hole = new Selection { Tool = Tool.Sweep, Capsule = true, Start = 12 };
             Check(hole.HandlesItems && hole.UsesFilter && hole.Destination == 12, "gather at center");
             hole.Target = 65;
             Check(!hole.Removes && hole.Destination == 65, "transfer to chosen cell");
-            hole.Discard = true;
+            hole.Output = Delivery.Eliminate;
             Check(hole.Removes && hole.Destination < 0, "destruction must not reuse a transfer destination");
+            var gas = new Selection { Capsule = true, Tool = Tool.Gas, Start = 14, MassLimit = 50 };
+            gas.Output = Delivery.Gather;
+            Check(!gas.Removes && gas.Destination == 14, "gather keeps the gas");
+            gas.Output = Delivery.Point;
+            gas.Target = 25;
+            Check(gas.Destination == 25 && gas.Portion(65, 20) == 30 && gas.Portion(6, 50) == 0, "cap across cells");
+            gas.Output = Delivery.Eliminate;
+            Check(gas.Removes && gas.Destination == -1, "purge ignores old target");
+            gas.Output = Delivery.Routes;
+            Check(!gas.Removes && gas.Destination == -1, "routes ignore old target");
+            var vacuum = new Selection { Tool = Tool.Vacuum, Capsule = true, PurgeDirty = true };
+            Check(vacuum.Destructive && !vacuum.Purges(SimHashes.Water) && vacuum.Purges(SimHashes.DirtyWater),
+                "purge only polluted water");
+            var opts = JsonConvert.DeserializeObject<Modules>("{\"PodVacuum\":false,\"PodMine\":true}");
+            Check(!opts.Allows(Tool.Vacuum) && opts.Allows(Tool.Mine) && opts.Allows(Tool.Sphere), "independent pods");
+            opts.Capsules = false;
+            Check(!opts.Allows(Tool.Mine), "master switch");
+            var sphere = new Selection { Tool = Tool.Sphere, Radius = 5 };
+            Check(sphere.InCircle(3, 4) && !sphere.InCircle(4, 4), "round capture");
             Console.WriteLine("Bottle defaults, disposal scope, capsule placement and black hole modes passed");
         }
 

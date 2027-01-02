@@ -66,10 +66,10 @@ namespace OniKit
             }
         }
 
-        private enum Page { Closed, Home, Capture, Work, Capsules, Resources, Art, Options, Pick, Target, Draw, Review, Launch, Device }
+        private enum Page { Closed, Home, Capture, Work, Capsules, Resources, Art, Options, Pick, Target, Draw, Review, Launch, Device, Routes, Map, Orbs }
         internal static Panel Instance;
         internal bool Open => page != Page.Closed;
-        private Page page, parent;
+        private Page page, parent, toolParent;
         private KitDevice device;
         private readonly LastMove undo = new LastMove();
         private Selection selection;
@@ -78,6 +78,7 @@ namespace OniKit
         private CapsuleArt Pods => pods ?? (pods = new CapsuleArt());
         private CapsuleFlight flight;
         private bool dragging, resume, shifted, waitForEnterUp;
+        private bool Direct => toolParent == Page.Closed;
         private float confirmUntil;
         private int focus = -1, index, total, world;
         private string hint, skinLanguage;
@@ -113,7 +114,7 @@ namespace OniKit
         }
 
         private string Hotkey => shifted ? "Shift+F8" : "F8";
-        private bool Picking => page == Page.Draw || page == Page.Review || page == Page.Target || page == Page.Launch;
+        private bool Picking => page == Page.Draw || page == Page.Review || page == Page.Target || page == Page.Launch || page == Page.Map;
         private bool Ready => !KCrashReporter.hasCrash && Game.Instance != null && Game.Instance.GameStarted() && !Game.Instance.IsLoading() &&
             ClusterManager.Instance != null && CameraController.Instance != null && Camera.main != null &&
             PlayerController.Instance != null && (PauseScreen.Instance == null || !PauseScreen.Instance.IsActive());
@@ -123,6 +124,7 @@ namespace OniKit
             if (Instance == this) Instance = null;
             flight?.Dispose();
             pods?.Dispose();
+            ClearOrbs();
             if (skin != null) Destroy(skin);
         }
 
@@ -133,6 +135,7 @@ namespace OniKit
                 SetPage(Page.Closed);
             // 投放期间维持预览的暂停状态。切换星球或退出选择会先收回胶囊。
             if (page == Page.Launch && flight.Advance()) ApplySelection();
+            SyncOrbs();
         }
 
         private float Scale => Mathf.Min(1.25f, Screen.width / 760f, Screen.height / 570f);
@@ -146,6 +149,7 @@ namespace OniKit
             }
             if (page == Page.Closed && next != Page.Closed) world = ClusterManager.Instance.activeWorldId;
             if (next == Page.Closed && device != null) device.RefreshDetails();
+            if (next == Page.Closed) editingRoute = -1;
             page = next;
             focus = -1;
             confirmUntil = 0;
@@ -175,17 +179,23 @@ namespace OniKit
 
         internal void Back()
         {
+            // 从原版菜单进来的工具直接退出，避免取消后又打开工具箱。
             switch (page)
             {
                 case Page.Home:
                 case Page.Device: SetPage(Page.Closed); break;
                 case Page.Pick: SetPage(parent); break;
-                case Page.Options: SetPage(selection.Capsule ? Page.Capsules :
-                    selection.Tool <= Tool.Release ? Page.Capture : Page.Work); break;
+                case Page.Options:
+                case Page.Orbs: SetPage(toolParent); break;
+                case Page.Map: SetPage(Page.Routes); break;
+                case Page.Routes: SetPage(routeParent); break;
                 case Page.Target:
+                    if (editingRoute >= 0) { editingRoute = -1; SetPage(Page.Routes); break; }
+                    SetPage(Direct && selection.NeedsPoint ? Page.Closed : Page.Options);
+                    break;
                 case Page.Draw:
                 case Page.Launch:
-                case Page.Review: SetPage(Page.Options); break;
+                case Page.Review: SetPage(Direct ? Page.Closed : Page.Options); break;
                 default: SetPage(Page.Home); break;
             }
         }
@@ -301,6 +311,13 @@ namespace OniKit
                 Toggle();
                 return;
             }
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F12 && e.shift && !Open &&
+                (Modules.Current.Capsules || Modules.Current.Capture))
+            {
+                e.Use();
+                OpenRoutes();
+                return;
+            }
             if (!Open && Time.unscaledTime >= until) return;
             if (skin == null || skinLanguage != Language) PrepareSkin();
             var oldSkin = GUI.skin;
@@ -360,6 +377,8 @@ namespace OniKit
             else if (page == Page.Options) Options();
             else if (page == Page.Pick) Picker();
             else if (page == Page.Device) Controls();
+            else if (page == Page.Routes) Routes();
+            else if (page == Page.Orbs) Orbs();
             else Browse();
             string title = page == Page.Home ? "OniKit  ·  " + T("Kit") :
                 page == Page.Device && device != null ? T(device.Kind.ToString()) :
