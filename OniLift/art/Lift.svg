@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 192">
+ <defs>
+  <linearGradient id="steel" x2="0" y2="1">
+   <stop stop-color="#eef2da"/><stop offset=".18" stop-color="#bbc9bd"/>
+   <stop offset=".7" stop-color="#8493a2"/><stop offset="1" stop-color="#546277"/>
+  </linearGradient>
+  <linearGradient id="paint" x2="0" y2="1">
+   <stop stop-color="#ffef9c"/><stop offset=".16" stop-color="#f7c968"/>
+   <stop offset=".7" stop-color="#ed9b49"/><stop offset="1" stop-color="#c46547"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".2" y2="1">
+   <stop stop-color="#95fff4" stop-opacity=".56"/><stop offset=".7" stop-color="#58bac2" stop-opacity=".12"/>
+   <stop offset="1" stop-color="#395376" stop-opacity=".32"/>
+  </linearGradient>
+  <g id="bolt" stroke="#272537" stroke-width="1.7">
+   <circle r="3.6" fill="#8898aa"/><path d="M-1 2L1-2"/>
+  </g>
+  <g id="rail" stroke="#302b41" stroke-linejoin="round" stroke-width="3">
+   <path d="M0 -2V66H13V-2" fill="#697287"/>
+   <path d="M4 0V64" stroke="#c6cece" stroke-width="3"/>
+   <path d="M19 0V64" stroke-width="6"/><path d="M18 0V64" stroke="#9e9eab" stroke-width="2"/>
+   <path d="M0 6H16L19 11V21L15 24H0Z" fill="url(#steel)"/><use xlink:href="#bolt" x="8" y="15"/>
+  </g>
+  <g id="shaft" stroke="#2b293a" stroke-width="3" stroke-linejoin="round">
+   <path fill="#434456" d="M6-2H122V66H6Z" stroke="none"/>
+   <path fill="#596276" d="M9 8L18 0L119 55L111 64Z"/>
+   <path fill="#798297" d="M8 56L111 0L119 8L17 64Z"/>
+   <path d="M31-2V66M97-2V66" stroke-width="5"/><path d="M30 0V64M96 0V64" stroke="#b4856d" stroke-width="2"/>
+   <rect x="53" y="24" width="22" height="16" rx="4" fill="url(#steel)"/><use xlink:href="#bolt" x="64" y="32"/>
+   <use xlink:href="#rail" x="1.5"/><use xlink:href="#rail" transform="translate(126.5 0) scale(-1 1)"/>
+  </g>
+  <g id="station" stroke="#30293b" stroke-linejoin="round" stroke-width="3">
+   <use xlink:href="#shaft"/><use xlink:href="#shaft" y="64"/><use xlink:href="#shaft" y="128"/>
+   <path d="M8 13L20 3H108L120 13V182H8Z" fill="#393945"/>
+   <rect x="17" y="29" width="94" height="150" rx="9" fill="#545869"/>
+   <path d="M31 36V174M97 36V174" stroke-width="6"/>
+   <path d="M33 37V173M99 37V173" stroke="#939398" stroke-width="2"/>
+   <g fill="url(#steel)">
+    <path d="M3 32V17Q3 5 18 5H110Q125 5 125 17V32H112L104 26H24L16 32Z"/>
+    <path d="M3 32H15V179H3ZM113 32H125V179H113Z"/>
+    <rect x="2" y="177" width="124" height="13" rx="4"/>
+   </g>
+   <path d="M28 6H100L94 26H34Z" fill="#302d42"/>
+   <path d="M44 19L49 13L54 19M74 13L79 19L84 13" stroke="#aca4a3" fill="none" stroke-linecap="round"/>
+   <path d="M22 181H106" stroke="#37354b" stroke-width="5" stroke-dasharray="8 7"/>
+   <use xlink:href="#bolt" x="13" y="16"/><use xlink:href="#bolt" x="115" y="16"/>
+   <rect x="107" y="105" width="19" height="35" rx="5" fill="url(#paint)"/>
+   <path d="M112 119L116 113L120 119ZM112 126L116 132L120 126Z" fill="#34283a" stroke-width="1.8"/>
+  </g>
+  <g id="cage" stroke="#302839" stroke-width="3" stroke-linejoin="round">
+   <path d="M14 51L23 31H105L114 51V166L106 180H22L14 168Z" fill="#7ad8cd" fill-opacity=".1"/>
+   <path d="M13 48L22 30H106L115 48L105 53H23Z" fill="url(#paint)"/>
+   <path d="M32 37H96L92 43H36Z" fill="#fff4b5" stroke-width="2"/>
+   <path fill="url(#paint)" d="M12 161H116V174L108 180H20L12 174Z"/>
+   <path d="M23 176L32 164M40 176L49 164M57 176L66 164M74 176L83 164M91 176L100 164" stroke-width="7"/>
+   <path d="M16 51V160M112 51V160" stroke-width="8"/>
+   <path d="M16 51V160M112 51V160" stroke="#c98458" stroke-width="4"/>
+   <use xlink:href="#bolt" x="24" y="45"/><use xlink:href="#bolt" x="104" y="45"/>
+  </g>
+  <g id="door" stroke="#342c3d" stroke-width="2.5" stroke-linejoin="round">
+   <path fill-rule="evenodd" d="M18 52H64V161H18Z M32 59H49Q58 59 58 68V123Q58 132 49 132H32Q23 132 23 123V68Q23 59 32 59Z" fill="url(#steel)"/>
+   <rect x="23" y="59" width="35" height="73" rx="9" fill="url(#glass)"/>
+   <path d="M24 80L44 61H54L24 94ZM26 102L56 71V78L26 110Z" fill="white" opacity=".28" stroke="none"/>
+   <path d="M28 142H54M28 149H54" stroke="#505062" stroke-linecap="round"/>
+   <path d="M61 87V122" stroke="#f5b44d" stroke-width="3"/>
+  </g>
+ </defs>
+ <use xlink:href="#station"/><use xlink:href="#cage"/><use xlink:href="#door"/>
+ <use xlink:href="#door" transform="translate(128 0) scale(-1 1)"/>
+</svg>
